@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs><radialGradient id="g"><stop stop-color="#C6FF3D" stop-opacity=".28"/><stop offset="1" stop-color="#C6FF3D" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="675" fill="#0B1220"/>
+  <ellipse cx="600" cy="300" rx="520" ry="240" fill="url(#g)"/>
+  <rect x="170" y="120" width="860" height="390" rx="18" fill="#111C30" stroke="#C6FF3D" stroke-width="4"/>
+  <rect x="210" y="165" width="780" height="300" rx="10" fill="#0B1220"/>
+  <g fill="#C6FF3D" font-family="Arial,sans-serif" font-weight="800" opacity=".85">
+    <text x="260" y="300" font-size="150">176/4</text><text x="760" y="300" font-size="150">—</text>
+    <text x="260" y="400" font-size="46">20.0 OVERS</text><text x="760" y="400" font-size="46">RR 8.80</text>
+  </g>
+  <g stroke="#C6FF3D" stroke-width="3" opacity=".5"><path d="M210 340 L990 340"/></g>
+  <g fill="#C6FF3D" opacity=".7"><circle cx="220" cy="550" r="6"/><circle cx="980" cy="550" r="6"/></g>
+</svg>

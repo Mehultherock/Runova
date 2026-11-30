@@ -1,0 +1,112 @@
+import { Cloud, CloudOff, RefreshCw, Zap } from "lucide-react";
+import { useSyncStatus } from "@/lib/sync";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MoreVertical, LogOut, Settings2, UserRound } from "lucide-react";
+import { navigate } from "@/router";
+import { userStore, useRunovaData } from "@/data/store";
+import { signOutFirebase } from "@/lib/firebase";
+import { accountStore } from "@/data/store";
+
+const links = [
+  { label: "Home", path: "/" },
+  { label: "Players", path: "/players" },
+  { label: "Teams", path: "/teams" },
+  { label: "Create match", path: "/create-match" },
+  { label: "Fixtures", path: "/fixtures" },
+  { label: "Tournaments", path: "/tournaments" },
+  { label: "Analytics", path: "/analytics" },
+  { label: "Community", path: "/community" },
+  { label: "My profile", path: "/profile" },
+  { label: "Account", path: "/auth" },
+  { label: "Settings", path: "/settings" },
+];
+
+interface Props {
+  path: string;
+  children: ReactNode;
+}
+
+function AccountMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const user = userStore.get();
+  const { players } = useRunovaData();
+  const me = players.find((p) => p.signUpNo === user?.signUpNo);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button className="icon-btn kebab" title="Account menu" onClick={() => setOpen((v) => !v)}><MoreVertical size={16} /></button>
+      {open && <div className="menu-popover">
+        <button onClick={() => { setOpen(false); navigate(me ? `/players/${me.id}` : "/players"); }}><UserRound size={13} /> View my profile</button>
+        <button onClick={() => { setOpen(false); navigate("/auth"); }}><UserRound size={13} /> Account</button>
+        <button onClick={() => { setOpen(false); navigate("/settings"); }}><Settings2 size={13} /> Settings</button>
+        {user && <button onClick={() => { setOpen(false); void accountStore.logout().then(() => { void signOutFirebase(); navigate("/"); }); }}><LogOut size={13} /> Sign out</button>}
+      </div>}
+    </div>
+  );
+}
+
+export function Layout({ path, children }: Props) {
+  const sync = useSyncStatus();
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <button
+          className="brand"
+          style={{ background: "none", border: 0, color: "inherit", cursor: "pointer" }}
+          onClick={() => navigate("/")}
+        >
+          <span className="brand-mark">R</span>
+          <span>
+            <span className="brand-name">RUNOVA</span>
+            <span className="brand-tag">Every ball. Counted right.</span>
+          </span>
+        </button>
+
+        <nav className="topnav">
+          {links.map((link) => (
+            <a
+              key={link.path}
+              href={`#${link.path}`}
+              className={path === link.path || (link.path !== "/" && path.startsWith(link.path)) ? "active" : ""}
+            >
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        <div className="topbar-spacer" />
+        <span className={`sync-chip ${sync}`} title="Local-first scoring status">
+          {sync === "synced" ? <><Cloud size={13} /> Synced</> : sync === "syncing" ? <><RefreshCw size={13} /> Syncing…</> : <><CloudOff size={13} /> Offline Mode</>}
+        </span>
+        <AccountMenu />
+        <button className="btn btn-primary top-create" onClick={() => navigate("/create-match")}>
+          <Zap size={15} /> Create match
+        </button>
+      </header>
+
+      <nav className="bottomnav" aria-label="Mobile navigation">
+        {links.slice(0, 3).map((link) => <a key={link.path} href={`#${link.path}`} className={path === link.path ? "active" : ""}>{link.label}</a>)}
+        <button className="score-fab" onClick={() => navigate("/fixtures")}>Score</button>
+        {links.slice(3, 5).map((link) => <a key={link.path} href={`#${link.path}`} className={path === link.path ? "active" : ""}>{link.label}</a>)}
+      </nav>
+
+      <main className="main" tabIndex={-1}>
+        <div className="container">{children}</div>
+      </main>
+
+      <footer className="footer">
+        <div className="container" style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+          <span>
+            <b>RUNOVA</b> — Every ball. Counted right.
+          </span>
+          <span>All statistics on this device are computed from records you enter. No fabricated data.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
