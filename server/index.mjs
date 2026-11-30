@@ -2,7 +2,8 @@ import http from "node:http";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { all, one, run, initDb, backend } from "./db.mjs";
 
-const PORT = Number(process.env.PORT ?? 3001);
+const parsedPort = Number(process.env.PORT);
+const PORT = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536 ? parsedPort : 10000;
 await initDb();
 
 const hash = (password, salt) => scryptSync(password, salt, 32).toString("hex");
