@@ -4,7 +4,9 @@ import path from "node:path";
 import pg from "pg";
 
 const { Pool } = pg;
-export const backend = process.env.DATABASE_URL ? "postgres" : "sqlite";
+const rawDatabaseUrl = (process.env.DATABASE_URL ?? "").trim();
+const looksLikePostgres = /^postgres(?:ql)?:\/\/\S+$/.test(rawDatabaseUrl);
+export let backend = looksLikePostgres ? "postgres" : "sqlite";
 
 let pool = null;
 let sqlite = null;
@@ -16,6 +18,7 @@ function pgParams(sql, params) {
 
 export async function initDb() {
   if (backend === "postgres") {
+   try {
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: Number(process.env.DATABASE_POOL_MAX ?? 20),
@@ -60,6 +63,11 @@ export async function initDb() {
       );
     `);
     return;
+   } catch (error) {
+    console.warn("Postgres unavailable, falling back to SQLite:", error?.message ?? error);
+    pool = null;
+    backend = "sqlite";
+   }
   }
   const dbPath = process.env.RUNOVA_DB ?? path.join(process.cwd(), "data", "runova.db");
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
