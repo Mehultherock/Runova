@@ -9,7 +9,7 @@ export default defineConfig({
   },
   server: {
     host: "0.0.0.0", port: 5173,
-    allowedHosts: ["tricky-parrots-repeat.loca.lt", "localhost", "192.168.1.198"],
+    allowedHosts: ["tricky-parrots-repeat.loca.lt", "stale-cups-share.loca.lt", "localhost", "192.168.1.198"],
     proxy: { "/api": "http://localhost:3001" },
   },
 });
