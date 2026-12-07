@@ -97,7 +97,9 @@ export function LiveScorerPage({ matchId }: Props) {
 
   const nextSeq = () => match.events.length + 1;
   const score = (runs: number, extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 }, wicket?: { type: DismissalType; batterName: string; fielder?: string; newBatter?: string }) => {
-    if (match.status !== "live" || awaitingBowler || locked || showWicket || state.result) return;
+    // The wicket modal calls score() to confirm the delivery; the scoring pad is
+    // already disabled via pointerEvents while the modal is open, so no extra guard here.
+    if (match.status !== "live" || awaitingBowler || locked || state.result) return;
     navigator.vibrate?.(12);
     store.appendEvent(match.id, {
       kind: "DELIVERY", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2,

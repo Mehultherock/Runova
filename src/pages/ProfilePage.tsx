@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import { userStore, useRunovaData } from "@/data/store";
+import { store, userStore, useRunovaData } from "@/data/store";
 import { PlayerProfilePage } from "@/pages/PlayerProfilePage";
 import { navigate } from "@/router";
 
@@ -15,8 +15,13 @@ export function ProfilePage({ rnvId, section }: Props) {
   if (!target) {
     return <div className="card card-pad empty">
       <Lock size={30} />
-      <h3>No player profile yet</h3>
-      <p>Create a match with your number in it and your cricket passport will appear here. No placeholder profile is shown.</p>
+      <h3>Link your player passport</h3>
+      <p>No player record is linked to account <b className="num">{viewer?.signUpNo ?? "—"}</b> yet. Choose the player that is yours to see your real matches, badges and career data.</p>
+      {players.length > 0 && <div className="chip-row" style={{ justifyContent: "center" }}>
+        {players.slice(0, 20).map((p) => <button key={p.id} className="chip" onClick={() => {
+          if (viewer) store.updatePlayer(p.id, { signUpNo: viewer.signUpNo });
+        }}>{p.name} · <span className="num">{p.signUpNo}</span></button>)}
+      </div>}
       <button className="btn btn-primary" onClick={() => navigate("/create-match")}>Create a match</button>
     </div>;
   }

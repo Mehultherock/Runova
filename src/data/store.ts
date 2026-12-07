@@ -501,6 +501,25 @@ export const accountStore = {
     }
     try { localStorage.setItem(SESSION_KEY, account.id); } catch { /* in-memory */ }
     store.setAccount(account.id);
+
+    // Every Firebase account needs a linked player passport so /profile shows
+    // that user's real records instead of the empty state.
+    const players = store.getSnapshot().players;
+    let linked = players.find((p) => p.signUpNo === account.signUpNo)
+      ?? (account.phone ? players.find((p) => p.phone === account.phone) : undefined)
+      ?? players.find((p) => p.name.toLowerCase() === account.name.toLowerCase());
+    if (linked) {
+      if (linked.signUpNo !== account.signUpNo) store.updatePlayer(linked.id, { signUpNo: account.signUpNo });
+    } else {
+      const created = store.addPlayer({
+        name: account.name,
+        phone: /^\d{10}$/.test(account.phone) ? account.phone : undefined,
+        role: "Batter", battingStyle: "Right-hand bat", bowlingStyle: "None",
+        under18: account.under18,
+      });
+      store.updatePlayer(created.id, { signUpNo: account.signUpNo });
+    }
+
     listeners.forEach((fn) => fn());
     return account;
   },
