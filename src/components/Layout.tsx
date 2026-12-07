@@ -96,7 +96,7 @@ export function Layout({ path, children }: Props) {
       </nav>
 
       <main className="main" tabIndex={-1}>
-        <div className="container">{children}</div>
+        {path === "/" ? <div className="home-bleed">{children}</div> : <div className="container">{children}</div>}
       </main>
 
       <footer className="footer">

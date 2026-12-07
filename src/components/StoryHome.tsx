@@ -48,19 +48,19 @@ export function StoryHome() {
       const mm = gsap.matchMedia();
       mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
         gsap.to(".story-ball", { yPercent: -140, rotate: 220, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 1 } });
-        gsap.from(".mask span", { yPercent: 115, stagger: 0.12, duration: 0.8, ease: "power3.out" });
+        gsap.fromTo(".mask span", { yPercent: 115 }, { yPercent: 0, stagger: 0.12, duration: 0.8, ease: "power3.out", immediateRender: false });
         gsap.to(".glass-card.a", { yPercent: -60, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 1 } });
         gsap.to(".glass-card.b", { yPercent: 45, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 1 } });
         gsap.to(".glass-card.c", { yPercent: -25, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: 1 } });
         gsap.utils.toArray<HTMLElement>(".section-head").forEach((el) => {
-          gsap.from(el, { opacity: 0, y: 40, scrollTrigger: { trigger: el, start: "top 85%" } });
+          gsap.fromTo(el, { opacity: 0, y: 40 }, { opacity: 1, y: 0, immediateRender: false, scrollTrigger: { trigger: el, start: "top 85%" } });
         });
         gsap.to(".hub-ring", { rotateY: 320, ease: "none", scrollTrigger: { trigger: "#hub", start: "top bottom", end: "bottom top", scrub: 1 } });
         gsap.to(".hub-ball", { rotate: 180, ease: "none", scrollTrigger: { trigger: "#hub", start: "top bottom", end: "bottom top", scrub: 1 } });
-        gsap.from(".queue-stack span", { opacity: 0, y: 40, stagger: 0.12, scrollTrigger: { trigger: "#offline", start: "top 75%" } });
-        gsap.from(".domino", { rotateX: 70, opacity: 0, stagger: 0.08, scrollTrigger: { trigger: "#undo", start: "top 75%" } });
-        gsap.from(".feature-card", { opacity: 0, y: 55, rotateX: 12, stagger: 0.06, scrollTrigger: { trigger: "#features", start: "top 75%" } });
-        gsap.from(".moment-card", { opacity: 0, x: 40, stagger: 0.05, scrollTrigger: { trigger: "#moments", start: "top 80%" } });
+        gsap.fromTo(".queue-stack span", { opacity: 0, y: 40 }, { opacity: 1, y: 0, stagger: 0.12, immediateRender: false, scrollTrigger: { trigger: "#offline", start: "top 75%" } });
+        gsap.fromTo(".domino", { rotateX: 70, opacity: 0 }, { rotateX: 0, opacity: 1, stagger: 0.08, immediateRender: false, scrollTrigger: { trigger: "#undo", start: "top 75%" } });
+        gsap.fromTo(".feature-card", { opacity: 0, y: 55, rotateX: 12 }, { opacity: 1, y: 0, rotateX: 0, stagger: 0.06, immediateRender: false, scrollTrigger: { trigger: "#features", start: "top 75%" } });
+        gsap.fromTo(".moment-card", { opacity: 0, x: 40 }, { opacity: 1, x: 0, stagger: 0.05, immediateRender: false, scrollTrigger: { trigger: "#moments", start: "top 80%" } });
         gsap.to(".figure-ball", { rotation: 380, yPercent: -80, ease: "none", scrollTrigger: { trigger: "#figures", start: "top bottom", end: "bottom top", scrub: 1 } });
         gsap.to(".figure-stumps", { yPercent: -45, rotate: -8, ease: "none", scrollTrigger: { trigger: "#figures", start: "top bottom", end: "bottom top", scrub: 1 } });
         gsap.to(".figure-trophy", { rotation: 25, scale: 1.12, ease: "none", scrollTrigger: { trigger: "#figures", start: "top bottom", end: "bottom top", scrub: 1 } });
@@ -71,9 +71,9 @@ export function StoryHome() {
             scrollTrigger: { trigger: "#grounds", start: "top bottom", end: "bottom top", scrub: 1 },
           });
         });
-        gsap.from(".ground-caption", { opacity: 0, y: 30, stagger: 0.12, scrollTrigger: { trigger: "#grounds", start: "top 75%" } });
-        gsap.from(".stream-frame", { rotateY: -28, opacity: 0, scrollTrigger: { trigger: "#stream", start: "top 75%" } });
-        gsap.from(".bubble", { opacity: 0, x: 45, stagger: 0.2, scrollTrigger: { trigger: "#stream", start: "top 70%" } });
+        gsap.fromTo(".ground-caption", { opacity: 0, y: 30 }, { opacity: 1, y: 0, stagger: 0.12, immediateRender: false, scrollTrigger: { trigger: "#grounds", start: "top 75%" } });
+        gsap.fromTo(".stream-frame", { rotateY: -28, opacity: 0 }, { rotateY: 0, opacity: 1, immediateRender: false, scrollTrigger: { trigger: "#stream", start: "top 75%" } });
+        gsap.fromTo(".bubble", { opacity: 0, x: 45 }, { opacity: 1, x: 0, stagger: 0.2, immediateRender: false, scrollTrigger: { trigger: "#stream", start: "top 70%" } });
 
         const tl = gsap.timeline({ scrollTrigger: { trigger: "#show", start: "top top", end: "+=250%", scrub: 1, pin: true } });
         tl.fromTo("#phone", { rotateY: -28, rotateX: 10, scale: 0.85 }, { rotateY: 14, rotateX: 0, scale: 1, ease: "none" })
@@ -83,20 +83,20 @@ export function StoryHome() {
           .to(".story-step.two", { opacity: 0, y: -30 })
           .fromTo(".story-step.three", { opacity: 0, y: 30 }, { opacity: 1, y: 0 }, "<");
 
-        gsap.from(".story-ray", { strokeDashoffset: 300, opacity: 0, stagger: 0.08, duration: 0.5, scrollTrigger: { trigger: "#wagon", start: "top 70%" } });
+        gsap.fromTo(".story-ray", { strokeDashoffset: 300, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, stagger: 0.08, duration: 0.5, immediateRender: false, scrollTrigger: { trigger: "#wagon", start: "top 70%" } });
         gsap.utils.toArray<HTMLElement>(".fly-card").forEach((el, i) => {
-          gsap.from(el, { opacity: 0, x: i % 2 ? 90 : -90, rotateY: i % 2 ? 22 : -22, scrollTrigger: { trigger: "#centre", start: "top 75%" } });
+          gsap.fromTo(el, { opacity: 0, x: i % 2 ? 90 : -90, rotateY: i % 2 ? 22 : -22 }, { opacity: 1, x: 0, rotateY: 0, immediateRender: false, scrollTrigger: { trigger: "#centre", start: "top 75%" } });
         });
-        gsap.from(".bracket-line", { scaleX: 0, transformOrigin: "left", stagger: 0.1, scrollTrigger: { trigger: "#tournaments", start: "top 70%" } });
-        gsap.fromTo("#player-card-3d", { rotateY: 180, opacity: 0 }, { rotateY: 0, opacity: 1, scrollTrigger: { trigger: "#profile", start: "top 70%" } });
-        gsap.from(".badge-pop", { scale: 0, stagger: 0.08, ease: "back.out(2)", scrollTrigger: { trigger: "#profile", start: "top 60%" } });
-        gsap.from(".sticker", { scale: 0.5, opacity: 0, rotation: -30, stagger: 0.08, ease: "back.out(1.7)", scrollTrigger: { trigger: "#stickers", start: "top 75%" } });
+        gsap.fromTo(".bracket-line", { scaleX: 0, transformOrigin: "left" }, { scaleX: 1, stagger: 0.1, immediateRender: false, scrollTrigger: { trigger: "#tournaments", start: "top 70%" } });
+        gsap.fromTo("#player-card-3d", { rotateY: 180, opacity: 0 }, { rotateY: 0, opacity: 1, immediateRender: false, scrollTrigger: { trigger: "#profile", start: "top 70%" } });
+        gsap.fromTo(".badge-pop", { scale: 0 }, { scale: 1, stagger: 0.08, ease: "back.out(2)", immediateRender: false, scrollTrigger: { trigger: "#profile", start: "top 60%" } });
+        gsap.fromTo(".sticker", { scale: 0.5, opacity: 0, rotation: -30 }, { scale: 1, opacity: 1, rotation: 0, stagger: 0.08, ease: "back.out(1.7)", immediateRender: false, scrollTrigger: { trigger: "#stickers", start: "top 75%" } });
         gsap.to(".sticker:nth-child(even)", { yPercent: -22, ease: "none", scrollTrigger: { trigger: "#stickers", start: "top bottom", end: "bottom top", scrub: 1 } });
-        gsap.from(".post-drift", { y: 70, opacity: 0, stagger: 0.12, scrollTrigger: { trigger: "#community", start: "top 80%" } });
+        gsap.fromTo(".post-drift", { y: 70, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, immediateRender: false, scrollTrigger: { trigger: "#community", start: "top 80%" } });
         gsap.fromTo("#final-ball", { scale: 0.2, z: -500, opacity: 0.4 }, { scale: 1, z: 0, opacity: 1, ease: "none", scrollTrigger: { trigger: "#final", start: "top bottom", end: "center center", scrub: 1 } });
       });
       mm.add("(max-width: 767px), (prefers-reduced-motion: reduce)", () => {
-        gsap.utils.toArray<HTMLElement>(".reveal").forEach((el) => gsap.from(el, { opacity: 0, y: 24, duration: 0.4, scrollTrigger: { trigger: el, start: "top 88%" } }));
+        gsap.utils.toArray<HTMLElement>(".reveal").forEach((el) => gsap.fromTo(el, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, immediateRender: false, scrollTrigger: { trigger: el, start: "top 88%" } }));
       });
       ScrollTrigger.create({
         start: 0, end: "max",
