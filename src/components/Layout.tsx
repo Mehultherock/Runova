@@ -1,4 +1,4 @@
-import { Cloud, CloudOff, RefreshCw, Zap } from "lucide-react";
+import { Cloud, CloudOff, Home, MoreHorizontal, RefreshCw, Search, ShoppingBag, Zap } from "lucide-react";
 import { useSyncStatus } from "@/lib/sync";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MoreVertical, LogOut, Settings2, UserRound } from "lucide-react";
@@ -90,9 +90,18 @@ export function Layout({ path, children }: Props) {
       </header>
 
       <nav className="bottomnav" aria-label="Mobile navigation">
-        {links.slice(0, 3).map((link) => <a key={link.path} href={`#${link.path}`} className={path === link.path ? "active" : ""}>{link.label}</a>)}
-        <button className="score-fab" onClick={() => navigate("/fixtures")}>Score</button>
-        {links.slice(3, 5).map((link) => <a key={link.path} href={`#${link.path}`} className={path === link.path ? "active" : ""}>{link.label}</a>)}
+        {[
+          { label: "Home", path: "/", icon: Home },
+          { label: "Cricket", path: "/fixtures", icon: Zap },
+          { label: "Store", path: "/ecosystem", icon: ShoppingBag },
+          { label: "More", path: "/more", icon: MoreHorizontal },
+          { label: "Search", path: "/players", icon: Search },
+        ].map(({ label, path: target, icon: Icon }) => (
+          <a key={label} href={`#${target}`} className={`bottom-item${path === target ? " active" : ""}`}>
+            <span className="bottom-icon"><Icon size={18} /></span>
+            <span>{label}</span>
+          </a>
+        ))}
       </nav>
 
       <main className="main" tabIndex={-1}>

@@ -1,63 +1,118 @@
+import { useState, type ReactNode } from "react";
 import {
-  Award, BarChart3, BookOpen, CalendarDays, Contact, HelpCircle, Info, LogOut,
-  MessageSquare, Search, Settings2, Share2, Shield, Star, Trophy, Users,
+  Award, Bell, BookOpen, CalendarDays, Contact, Copy, HelpCircle, Info,
+  LogOut, MessageSquare, Plus, QrCode, Search, Settings2,
+  Share2, Shield, Star, Trash2, Trophy, Users, Zap, BarChart3,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { userStore } from "@/data/store";
-import { accountStore } from "@/data/store";
+import { accountStore, userStore, useRunovaData } from "@/data/store";
+import { usePosts } from "@/data/posts";
+import { signOutFirebase } from "@/lib/firebase";
 import { navigate } from "@/router";
 
-function Tile({ icon, label, onClick, badge }: { icon: ReactNode; label: string; onClick: () => void; badge?: string }) {
-  return <button className="more-tile" onClick={onClick}><span className="more-icon">{icon}</span><span>{label}</span>{badge && <span className="badge badge-lime">{badge}</span>}</button>;
+function Tile({ icon, label, onClick, badge, flat }: { icon: ReactNode; label: string; onClick: () => void; badge?: string; flat?: boolean }) {
+  return (
+    <button className={`more-tile${flat ? " flat" : ""}`} onClick={onClick}>
+      <span className="more-icon">{icon}</span>
+      <span className="more-tile-label">{label}</span>
+      {badge && <span className="more-new">{badge}</span>}
+    </button>
+  );
 }
 
 export function MorePage() {
   const user = userStore.get();
+  const account = accountStore.current();
+  const { players } = useRunovaData();
+  const { follows } = usePosts();
+  const [copied, setCopied] = useState("");
+  const me = players.find((p) => p.signUpNo === user?.signUpNo);
+  const followers = follows.filter((f) => f.targetType === "user" && f.targetId === me?.id).length;
+  const avatar = me?.photoDataUrl ?? me?.coverDataUrl;
+
+  const copy = (text: string, message: string, url?: string) => {
+    void navigator.clipboard?.writeText(url ?? text);
+    setCopied(message);
+    window.setTimeout(() => setCopied(""), 1800);
+  };
+  const logout = () => { void accountStore.logout().then(() => { void signOutFirebase(); navigate("/"); }); };
+
   return (
     <div className="more-page">
-      <div className="page-head"><div><div className="eyebrow">Everything else</div><h1 className="page-title">More</h1><p className="page-sub">Profile, performance, community and account controls in one place.</p></div></div>
+      <header className="more-header">
+        <h1>More</h1>
+        <div className="more-header-actions">
+          <button className="more-round" title="Community" onClick={() => navigate("/community")}><MessageSquare size={18} /></button>
+          <button className="more-round" title="Settings" onClick={() => navigate("/settings")}><Bell size={18} /></button>
+          <button className="more-round accent" title="Create match" onClick={() => navigate("/create-match")}><Plus size={20} /></button>
+        </div>
+      </header>
 
       <section className="more-card">
         <div className="more-profile">
-          <div className="avatar" style={{ width: 62, height: 62, fontSize: 26 }}>{user?.name?.slice(0, 1) ?? "R"}</div>
-          <div className="row-main"><div className="row-title">{user?.name ?? "Not signed in"}</div><div className="hint num">{user?.phone ?? user?.email ?? "—"}</div></div>
-          <button className="btn btn-ghost btn-sm" onClick={() => navigate("/profile/edit")}>Edit</button>
+          {avatar ? <img className="more-avatar-img" src={avatar} alt="" /> : <div className="more-avatar">{user?.name?.slice(0, 1) ?? "R"}</div>}
+          <div className="row-main">
+            <div className="more-name">{user?.name ?? "Not signed in"}</div>
+            <div className="more-sub num">{user?.phone || user?.email || "—"}</div>
+            <div className="more-followers"><Users size={13} /> <span className="num">{followers}</span> Followers</div>
+          </div>
+          <button className="more-round" title="Your QR / passport" onClick={() => navigate("/profile")}><QrCode size={17} /></button>
+          <button className="more-round" title="Edit profile" onClick={() => navigate("/profile/edit")}><Settings2 size={17} /></button>
         </div>
-        <div className="more-meta"><span className="badge badge-lime">RUNOVA</span><span className="hint">{user?.roles.join(", ") ?? "Player"}</span><button className="btn btn-ghost btn-sm" onClick={() => navigate("/settings")}>Settings</button></div>
+        <div className="more-membership">
+          <div>
+            <span className="badge badge-lime">RUNOVA</span>
+            <span className="more-role">{user?.roles.join(", ") || "Player"}</span>
+            <div className="more-sub num">{account?.createdAt ? `Member since ${new Date(account.createdAt).toLocaleDateString()}` : "Local account"}</div>
+          </div>
+          <button className="btn btn-sm more-privileges" onClick={() => navigate("/settings")}>Privileges</button>
+        </div>
       </section>
 
       <div className="more-grid">
-        <Tile icon={<Users size={18} />} label="Your Cricket Profile" onClick={() => navigate("/profile")} />
-        <Tile icon={<BarChart3 size={18} />} label="Your Performance" onClick={() => navigate("/analytics")} />
-        <Tile icon={<Search size={18} />} label="Looking" onClick={() => navigate("/community")} />
-        <Tile icon={<MessageSquare size={18} />} label="Community" onClick={() => navigate("/community")} />
-        <Tile icon={<Trophy size={18} />} label="Leaderboards" onClick={() => navigate("/analytics")} />
-        <Tile icon={<CalendarDays size={18} />} label="Associations" onClick={() => navigate("/teams")} />
-        <Tile icon={<Shield size={18} />} label="Clubs" onClick={() => navigate("/teams")} />
-        <Tile icon={<Award size={18} />} label="RUNOVA Awards" onClick={() => navigate("/profile")} />
-        <Tile icon={<Star size={18} />} label="Toss" onClick={() => navigate("/create-match")} />
-        <Tile icon={<BookOpen size={18} />} label="Help / FAQs" onClick={() => navigate("/settings")} />
-        <Tile icon={<Contact size={18} />} label="Contact Us" onClick={() => navigate("/settings")} />
-        <Tile icon={<Info size={18} />} label="About RUNOVA" onClick={() => navigate("/")} />
+        <Tile icon={<Users size={19} />} label="Your Cricket Profile" onClick={() => navigate("/profile")} />
+        <Tile icon={<BarChart3 size={19} />} label="Your Performance" onClick={() => navigate("/analytics")} />
+        <Tile icon={<Search size={19} />} label="Looking" onClick={() => navigate("/community")} />
+        <Tile icon={<MessageSquare size={19} />} label="Community" onClick={() => navigate("/community")} />
+        <Tile icon={<Trophy size={19} />} label="Leaderboards" onClick={() => navigate("/analytics")} />
+        <Tile icon={<CalendarDays size={19} />} label="Associations" onClick={() => navigate("/teams")} />
+        <Tile icon={<Shield size={19} />} label="Clubs" onClick={() => navigate("/teams")} />
+        <Tile icon={<Award size={19} />} label="RUNOVA Awards" onClick={() => navigate("/profile")} />
+        <Tile icon={<Star size={19} />} label="Toss" onClick={() => navigate("/create-match")} />
       </div>
 
-      <h3 className="card-title" style={{ margin: "26px 0 10px" }}>Other</h3>
       <div className="more-list">
-        <Tile icon={<Share2 size={17} />} label="Share the app" onClick={() => { void navigator.clipboard?.writeText(window.location.href); }} />
-        <Tile icon={<Star size={17} />} label="Rate Us" onClick={() => navigate("/")} />
-        <Tile icon={<Info size={17} />} label="What's New" onClick={() => navigate("/")} />
-        <Tile icon={<BookOpen size={17} />} label="Blog" onClick={() => navigate("/ecosystem")} />
-        <Tile icon={<Shield size={17} />} label="Privacy Policy" onClick={() => navigate("/settings")} />
-        <Tile icon={<BookOpen size={17} />} label="Terms of Service" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<Contact size={18} />} label="Contact Us" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<HelpCircle size={18} />} label="Help/FAQs" onClick={() => navigate("/settings")} />
       </div>
 
-      <h3 className="card-title" style={{ margin: "26px 0 10px" }}>Account settings</h3>
+      <h2 className="more-section-title">Other</h2>
       <div className="more-list">
-        <Tile icon={<Settings2 size={17} />} label="Appearance & privacy" onClick={() => navigate("/settings")} />
-        <Tile icon={<HelpCircle size={17} />} label="Notification settings" onClick={() => navigate("/settings")} />
-        <Tile icon={<LogOut size={17} />} label="Logout" onClick={() => { void accountStore.logout().then(() => navigate("/")); }} />
+        <Tile flat icon={<Share2 size={18} />} label="Share the app" onClick={() => copy(window.location.href, "Link copied", window.location.href)} />
+        <Tile flat icon={<Star size={18} />} label="Rate Us" onClick={() => window.open("https://github.com/Mehultherock/Runova", "_blank", "noopener")} />
+        <Tile flat icon={<Zap size={18} />} label="What's New" onClick={() => navigate("/fixtures")} />
+        <Tile flat icon={<Info size={18} />} label="About Us" onClick={() => navigate("/")} />
+        <Tile flat icon={<BookOpen size={18} />} label="Blog" onClick={() => navigate("/ecosystem")} />
+        <Tile flat icon={<Shield size={18} />} label="Privacy Policy" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<BookOpen size={18} />} label="Terms of Service" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<BookOpen size={18} />} label="Paid Services Terms" onClick={() => navigate("/settings")} />
       </div>
-      <p className="hint" style={{ textAlign: "center", marginTop: 20 }}>RUNOVA · Every ball. Counted right.</p>
+
+      <h2 className="more-section-title">Account Settings</h2>
+      <div className="more-list">
+        <Tile flat icon={<Settings2 size={18} />} label="Appearance" badge="New" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<Bell size={18} />} label="Notification Settings" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<Copy size={18} />} label="App Code" onClick={() => copy(user?.signUpNo ?? "", "Code copied", user?.signUpNo)} />
+        <Tile flat icon={<Trash2 size={18} />} label="Delete Account" onClick={() => navigate("/settings")} />
+        <Tile flat icon={<LogOut size={18} />} label="Logout" onClick={logout} />
+      </div>
+
+      <div className="more-footer">
+        <div className="more-footer-mark">R</div>
+        <div>RUNOVA</div>
+        <div className="more-sub">Version 0.1.0 · Every ball. Counted right.</div>
+      </div>
+
+      {copied && <div className="more-toast">{copied}</div>}
     </div>
   );
 }
