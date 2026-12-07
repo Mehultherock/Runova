@@ -80,30 +80,39 @@ export function MorePage() {
         <Tile icon={<Star size={19} />} label="Toss" onClick={() => navigate("/create-match")} />
       </div>
 
-      <div className="more-list">
-        <Tile flat icon={<Contact size={18} />} label="Contact Us" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<HelpCircle size={18} />} label="Help/FAQs" onClick={() => navigate("/settings")} />
-      </div>
+      <div className="more-groups">
+        <section className="more-group">
+          <h2 className="more-section-title">Support</h2>
+          <div className="more-list">
+            <Tile flat icon={<Contact size={18} />} label="Contact Us" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<HelpCircle size={18} />} label="Help/FAQs" onClick={() => navigate("/settings")} />
+          </div>
+        </section>
 
-      <h2 className="more-section-title">Other</h2>
-      <div className="more-list">
-        <Tile flat icon={<Share2 size={18} />} label="Share the app" onClick={() => copy(window.location.href, "Link copied", window.location.href)} />
-        <Tile flat icon={<Star size={18} />} label="Rate Us" onClick={() => window.open("https://github.com/Mehultherock/Runova", "_blank", "noopener")} />
-        <Tile flat icon={<Zap size={18} />} label="What's New" onClick={() => navigate("/fixtures")} />
-        <Tile flat icon={<Info size={18} />} label="About Us" onClick={() => navigate("/")} />
-        <Tile flat icon={<BookOpen size={18} />} label="Blog" onClick={() => navigate("/ecosystem")} />
-        <Tile flat icon={<Shield size={18} />} label="Privacy Policy" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<BookOpen size={18} />} label="Terms of Service" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<BookOpen size={18} />} label="Paid Services Terms" onClick={() => navigate("/settings")} />
-      </div>
+        <section className="more-group">
+          <h2 className="more-section-title">Other</h2>
+          <div className="more-list">
+            <Tile flat icon={<Share2 size={18} />} label="Share the app" onClick={() => copy(window.location.href, "Link copied", window.location.href)} />
+            <Tile flat icon={<Star size={18} />} label="Rate Us" onClick={() => window.open("https://github.com/Mehultherock/Runova", "_blank", "noopener")} />
+            <Tile flat icon={<Zap size={18} />} label="What's New" onClick={() => navigate("/fixtures")} />
+            <Tile flat icon={<Info size={18} />} label="About Us" onClick={() => navigate("/")} />
+            <Tile flat icon={<BookOpen size={18} />} label="Blog" onClick={() => navigate("/ecosystem")} />
+            <Tile flat icon={<Shield size={18} />} label="Privacy Policy" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<BookOpen size={18} />} label="Terms of Service" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<BookOpen size={18} />} label="Paid Services Terms" onClick={() => navigate("/settings")} />
+          </div>
+        </section>
 
-      <h2 className="more-section-title">Account Settings</h2>
-      <div className="more-list">
-        <Tile flat icon={<Settings2 size={18} />} label="Appearance" badge="New" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<Bell size={18} />} label="Notification Settings" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<Copy size={18} />} label="App Code" onClick={() => copy(user?.signUpNo ?? "", "Code copied", user?.signUpNo)} />
-        <Tile flat icon={<Trash2 size={18} />} label="Delete Account" onClick={() => navigate("/settings")} />
-        <Tile flat icon={<LogOut size={18} />} label="Logout" onClick={logout} />
+        <section className="more-group">
+          <h2 className="more-section-title">Account Settings</h2>
+          <div className="more-list">
+            <Tile flat icon={<Settings2 size={18} />} label="Appearance" badge="New" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<Bell size={18} />} label="Notification Settings" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<Copy size={18} />} label="App Code" onClick={() => copy(user?.signUpNo ?? "", "Code copied", user?.signUpNo)} />
+            <Tile flat icon={<Trash2 size={18} />} label="Delete Account" onClick={() => navigate("/settings")} />
+            <Tile flat icon={<LogOut size={18} />} label="Logout" onClick={logout} />
+          </div>
+        </section>
       </div>
 
       <div className="more-footer">

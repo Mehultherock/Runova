@@ -16,6 +16,7 @@ const links = [
   { label: "Tournaments", path: "/tournaments" },
   { label: "Analytics", path: "/analytics" },
   { label: "Community", path: "/community" },
+  { label: "More", path: "/more" },
   { label: "My profile", path: "/profile" },
   { label: "Account", path: "/auth" },
   { label: "Settings", path: "/settings" },
