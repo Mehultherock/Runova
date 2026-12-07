@@ -23,6 +23,8 @@ import { EcosystemPage } from "@/pages/EcosystemPage";
 import { CommunityPage } from "@/pages/CommunityPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { MorePage } from "@/pages/MorePage";
+import { TossPage } from "@/pages/TossPage";
+import { AwardsPage } from "@/pages/AwardsPage";
 import { CertificatePage } from "@/pages/CertificatePage";
 import { useEffect, useState } from "react";
 import { userStore } from "@/data/store";
@@ -50,6 +52,8 @@ export default function App() {
   let page: React.ReactNode;
   if (pathname === "/") page = <HomePage />;
   else if (pathname === "/more") page = <MorePage />;
+  else if (pathname === "/toss") page = <TossPage />;
+  else if (pathname === "/awards") page = <AwardsPage />;
   else if (/^\/certificate\/[^/]+\/[^/]+$/.test(pathname)) page = <CertificatePage matchId={pathname.split("/")[2]} awardKey={pathname.split("/")[3]} />;
   else if (pathname === "/profile") page = <ProfilePage />;
   else if (pathname === "/profile/edit") page = <ProfilePage section="edit" />;

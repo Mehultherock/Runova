@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import {
   Award, Bell, BookOpen, CalendarDays, Contact, Copy, HelpCircle, Info,
-  LogOut, MessageSquare, Plus, QrCode, Search, Settings2,
+  LogOut, MessageSquare, Plus, QrCode, Settings2,
   Share2, Shield, Star, Trash2, Trophy, Users, Zap, BarChart3,
 } from "lucide-react";
 import { accountStore, userStore, useRunovaData } from "@/data/store";
@@ -71,13 +71,12 @@ export function MorePage() {
       <div className="more-grid">
         <Tile icon={<Users size={19} />} label="Your Cricket Profile" onClick={() => navigate("/profile")} />
         <Tile icon={<BarChart3 size={19} />} label="Your Performance" onClick={() => navigate("/analytics")} />
-        <Tile icon={<Search size={19} />} label="Looking" onClick={() => navigate("/community")} />
         <Tile icon={<MessageSquare size={19} />} label="Community" onClick={() => navigate("/community")} />
         <Tile icon={<Trophy size={19} />} label="Leaderboards" onClick={() => navigate("/analytics")} />
         <Tile icon={<CalendarDays size={19} />} label="Associations" onClick={() => navigate("/teams")} />
         <Tile icon={<Shield size={19} />} label="Clubs" onClick={() => navigate("/teams")} />
-        <Tile icon={<Award size={19} />} label="RUNOVA Awards" onClick={() => navigate("/profile")} />
-        <Tile icon={<Star size={19} />} label="Toss" onClick={() => navigate("/create-match")} />
+        <Tile icon={<Award size={19} />} label="RUNOVA Awards" onClick={() => navigate("/awards")} />
+        <Tile icon={<Star size={19} />} label="Toss" onClick={() => navigate("/toss")} />
       </div>
 
       <div className="more-groups">

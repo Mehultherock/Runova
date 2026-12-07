@@ -291,6 +291,13 @@ tbody tr:last-child td { border-bottom: 0; }
 @media (max-width: 900px) { .more-card { grid-template-columns: 1fr; } .more-membership { border-left: 0; border-top: 1px solid var(--border); padding: 14px 0 0; } }
 @media (max-width: 700px) { .more-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } .more-groups { grid-template-columns: 1fr; } .more-page { width: min(1180px, 100% - 28px); } }
 @media (max-width: 600px) { .more-grid { gap: 10px; } .more-tile { padding: 14px 12px; font-size: 12px; } }
+.toss-page, .awards-page { max-width: 940px; margin: 0 auto; display: grid; gap: 16px; }
+.toss-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toss-stage { display: grid; grid-template-columns: 260px 1fr; gap: 26px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 28px; }
+.toss-stage .coin-stage { width: 190px; height: 190px; margin: 0 auto; }
+.toss-copy { display: grid; gap: 8px; justify-items: start; }
+.toss-result { margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); font-size: 13px; }
+@media (max-width: 700px) { .toss-stage { grid-template-columns: 1fr; padding: 20px; } }
 
 /* ---------- Scroll story ---------- */
 .story {
