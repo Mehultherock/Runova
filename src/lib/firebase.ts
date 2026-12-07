@@ -65,11 +65,14 @@ export async function signInWithGoogle(): Promise<CurrentUser> {
   const credential = await sdk.signInWithPopup(auth, provider);
   const current = toCurrentUser(credential.user);
   localStorage.setItem("runova.user.v1", JSON.stringify(current));
-  const { db, fdb } = await initialize();
-  await fdb.setDoc(fdb.doc(db, "users", current.id), {
-    name: current.name, email: credential.user.email ?? null,
-    signUpNo: current.signUpNo, roles: current.roles, updatedAt: new Date().toISOString(),
-  }, { merge: true });
+  // Profile mirroring is optional: a Firestore rules/unavailability error must never block sign-in.
+  try {
+    const { db, fdb } = await initialize();
+    await fdb.setDoc(fdb.doc(db, "users", current.id), {
+      name: current.name, email: credential.user.email ?? null,
+      signUpNo: current.signUpNo, roles: current.roles, updatedAt: new Date().toISOString(),
+    }, { merge: true });
+  } catch { /* cloud profile mirror is optional */ }
   return current;
 }
 

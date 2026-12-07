@@ -44,12 +44,21 @@ export function AuthPage() {
     navigate("/");
   };
 
+  const showError = (fallback: string, e: unknown) => {
+    const raw = e instanceof Error ? e.message : fallback;
+    const code = (e as { code?: string } | null)?.code ?? "";
+    const domainIssue = code.includes("unauthorized-domain") || /domain|authoriz/i.test(raw);
+    setError(domainIssue
+      ? `${raw} — add "${window.location.hostname}" to Firebase → Authentication → Settings → Authorized domains.`
+      : raw);
+  };
+
   const googleSignIn = async () => {
     try {
       setError("");
       const user = await signInWithGoogle();
       finishLogin((await accountStore.loginFirebaseUser(user)).id);
-    } catch (e) { setError(e instanceof Error ? e.message : "Google sign-in failed."); }
+    } catch (e) { showError("Google sign-in failed.", e); }
   };
 
   const appleSignIn = async () => {
@@ -57,7 +66,7 @@ export function AuthPage() {
       setError("");
       const user = await signInWithApple();
       finishLogin((await accountStore.loginFirebaseUser(user)).id);
-    } catch (e) { setError(e instanceof Error ? e.message : "Apple sign-in failed."); }
+    } catch (e) { showError("Apple sign-in failed.", e); }
   };
 
   const firebaseEmailSignIn = async (register: boolean) => {
@@ -65,7 +74,7 @@ export function AuthPage() {
       setError("");
       const user = await signInWithFirebaseEmail(firebaseEmail, firebasePassword, register);
       finishLogin((await accountStore.loginFirebaseUser(user)).id);
-    } catch (e) { setError(e instanceof Error ? e.message : "Firebase email sign-in failed."); }
+    } catch (e) { showError("Firebase email sign-in failed.", e); }
   };
 
   const sendFirebaseOtp = async () => {
@@ -76,7 +85,7 @@ export function AuthPage() {
       const result = await sendPhoneOtp(intlPhone, recaptcha.current);
       setPhoneConfirm(result);
       setNotice("OTP sent by Firebase. Enter the code below.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not send OTP."); }
+    } catch (e) { showError("Could not send OTP.", e); }
     setSendingOtp(false);
   };
 
@@ -86,7 +95,7 @@ export function AuthPage() {
       setError("");
       const user = await confirmPhoneOtp(phoneConfirm, firebaseCode);
       finishLogin((await accountStore.loginFirebaseUser(user)).id);
-    } catch (e) { setError(e instanceof Error ? e.message : "OTP verification failed."); }
+    } catch (e) { showError("OTP verification failed.", e); }
   };
 
   return (
