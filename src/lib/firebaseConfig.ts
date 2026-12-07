@@ -3,12 +3,12 @@
 // Environment variables take precedence when present; these are the fallback so
 // the app works on any deploy without extra build configuration.
 const FALLBACK = {
-  apiKey: "AIzaSyBGfPWxvRMehdzZM6OkotnqH0YuHvrC-mA",
-  authDomain: "mehulll-902b4.firebaseapp.com",
-  projectId: "mehulll-902b4",
-  storageBucket: "mehulll-902b4.firebasestorage.app",
-  messagingSenderId: "997814331545",
-  appId: "1:997814331545:web:04858ab0f823bf06d03008",
+  apiKey: "AIzaSyDUsF4dIAx57uicPLaYN7meco19yS4K8NE",
+  authDomain: "runova-8d468.firebaseapp.com",
+  projectId: "runova-8d468",
+  storageBucket: "runova-8d468.firebasestorage.app",
+  messagingSenderId: "779997779580",
+  appId: "1:779997779580:web:ec4b4b81237c5bb29d1bf9",
 } as const;
 
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY || FALLBACK.apiKey;
