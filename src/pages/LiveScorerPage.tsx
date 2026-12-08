@@ -76,7 +76,7 @@ export function LiveScorerPage({ matchId }: Props) {
       if (key !== overKey) {
         setOverKey(key);
         setAwaitingBowler(true);
-        setNextBowler("");
+        setNextBowler(eligibleBowlers(s, match.config)[0] ?? "");
       }
     } else if (overKey) {
       setOverKey("");
@@ -137,7 +137,7 @@ export function LiveScorerPage({ matchId }: Props) {
   };
 
   const availableBatters = inn.batters.filter((b) => !b.out && b.name !== inn.striker && b.name !== inn.nonStriker);
-  const allOutIndex = state.innings.findIndex((i) => i.batters.length > 0 && i.wickets >= i.batters.length);
+  const allOutIndex = state.innings.findIndex((i) => i.batters.length > 0 && i.wickets >= Math.max(1, i.batters.length - 1));
   const allOut = allOutIndex >= 0;
   const striker = inn.batters.find((b) => b.name === inn.striker);
   const nonStriker = inn.batters.find((b) => b.name === inn.nonStriker);
@@ -340,7 +340,7 @@ export function LiveScorerPage({ matchId }: Props) {
               <span className="over-modal-icon">⑥</span>
               <div><div className="eyebrow">Over complete</div><h3 className="card-title">{Math.floor(inn.legalBalls / 6)}.{inn.legalBalls % 6} ov — choose the next bowler</h3></div>
             </div>
-            <p className="hint">A new bowler is required to continue scoring. The auto-rotation suggestion is preselected; you can override it. Quota: {cfg.maxOversPerBowler} overs per bowler. This change is recorded in the match audit trail.</p>
+            <p className="hint">A new bowler is required — no bowler may bowl two overs in a row, so the previous bowler is not listed. The first eligible option is preselected; you can override it. Quota: {cfg.maxOversPerBowler} overs per bowler. This change is recorded in the match audit trail.</p>
             <div className="field"><label>Next bowler — {bowlingName} *</label>
               <select className="select" autoFocus value={nextBowler} onChange={(e) => setNextBowler(e.target.value)}>
                 <option value="">Select bowler…</option>

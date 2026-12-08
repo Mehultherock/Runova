@@ -9,9 +9,9 @@
     "server": "node --experimental-sqlite --no-warnings --env-file=.env.local server/index.mjs",
     "server:start": "node --experimental-sqlite --no-warnings server/index.mjs",
     "dev:full": "npm run dev",
-    "build": "tsc -b && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc -b --pretty false",
+    "typecheck": "tsc --noEmit --pretty false",
     "test": "node --experimental-strip-types src/domain/stats.test.ts && node --experimental-strip-types src/domain/scoringEngine.test.ts"
   },
   "engines": { "node": ">=22" },

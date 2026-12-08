@@ -140,6 +140,15 @@ function deliveryLabel(runs: number, extras: Extras, wicket?: DismissalType): st
   return bits.length ? bits.join(", ") : "Dot ball";
 }
 
+/** An innings ends with one batter left not out: 11 players → 10 wickets. */
+export function maxWickets(inn: InningsState): number {
+  return Math.max(1, inn.batters.length - 1);
+}
+
+export function wicketsRemaining(inn: InningsState): number {
+  return Math.max(0, maxWickets(inn) - inn.wickets);
+}
+
 export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): MatchState {
   const firstBatting: "A" | "B" = config.tossDecision === "bat"
     ? config.tossWinner
@@ -194,7 +203,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       if (state.target === null) state.target = state.innings[0].runs + 1;
       const a = state.innings[0].runs;
       const b = state.innings[1].runs;
-      state.result = a === b ? "Match tied" : a > b ? `${firstTeam.name} won by ${a - b} runs` : `${secondTeam.name} won by ${10 - state.innings[1].wickets} wickets`;
+      state.result = a === b ? "Match tied" : a > b ? `${firstTeam.name} won by ${a - b} runs` : `${secondTeam.name} won by ${wicketsRemaining(state.innings[1])} wickets`;
       continue;
     }
     if (undone.has(event.seq)) continue;
@@ -237,10 +246,11 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     }
     if (bowler) {
       bowler.balls += legal ? 1 : 0;
-      bowler.runs += batterRuns + extras.wides + extras.noBalls + extras.byes + extras.legByes;
+      // Byes and leg-byes are extras, not runs charged to the bowler.
+      bowler.runs += batterRuns + extras.wides + extras.noBalls;
       bowler.wides += extras.wides;
       bowler.noBalls += extras.noBalls;
-      bowler.overRuns += batterRuns + extras.wides + extras.noBalls + extras.byes + extras.legByes;
+      bowler.overRuns += batterRuns + extras.wides + extras.noBalls;
       if (total === 0 && legal) bowler.dots += 1;
     }
     if (legal) inn.currentPartnership.balls += 1;
@@ -274,7 +284,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     }
 
     const odd = (batterRuns + extras.byes + extras.legByes) % 2 === 1;
-    if (odd && inn.wickets < inn.batters.length) {
+    if (odd && inn.wickets < maxWickets(inn)) {
       const prevStriker = inn.striker;
       inn.striker = inn.nonStriker;
       inn.nonStriker = prevStriker;
@@ -310,13 +320,13 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
 
     // Automatic innings / match completion from the recorded ball itself.
     const maxBalls = Math.max(1, config.overs) * 6;
-    const allOut = inn.batters.length > 0 && inn.wickets >= inn.batters.length;
+    const allOut = inn.batters.length > 0 && inn.wickets >= maxWickets(inn);
     const oversDone = inn.legalBalls >= maxBalls;
     const chased = state.activeInnings === 2 && state.target !== null && inn.runs >= state.target;
     if (chased) {
       inn.complete = true;
       state.innings[0].complete = true;
-      state.result = `${secondTeam.name} won by ${Math.max(0, inn.batters.length - inn.wickets)} wickets`;
+      state.result = `${secondTeam.name} won by ${wicketsRemaining(inn)} wickets`;
     } else if (allOut || oversDone) {
       inn.complete = true;
       if (state.activeInnings === 1) {
@@ -328,7 +338,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
         const a = state.innings[0].runs, b = state.innings[1].runs;
         state.result = a === b ? "Match tied"
           : a > b ? `${firstTeam.name} won by ${a - b} runs`
-            : `${secondTeam.name} won by ${Math.max(0, inn.batters.length - inn.wickets)} wickets`;
+            : `${secondTeam.name} won by ${wicketsRemaining(inn)} wickets`;
       }
     }
   }
@@ -338,9 +348,13 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
 
 export function eligibleBowlers(state: MatchState, config: MatchConfig): string[] {
   const inn = state.innings[state.activeInnings - 1];
-  return inn.bowlers
+  const eligible = inn.bowlers
     .filter((b) => b.balls / 6 < config.maxOversPerBowler)
     .map((b) => b.name);
+  // A bowler cannot bowl two overs in a row. The current bowler (the one who
+  // just completed the over) is excluded whenever another option exists.
+  const rotated = eligible.filter((name) => name !== inn.bowler);
+  return rotated.length ? rotated : eligible;
 }
 
 export function winProbability(state: MatchState, config: MatchConfig): number {
@@ -348,10 +362,10 @@ export function winProbability(state: MatchState, config: MatchConfig): number {
   const inn = state.innings[1];
   const runsNeeded = Math.max(0, state.target - inn.runs);
   const ballsLeft = Math.max(0, config.overs * 6 - inn.legalBalls);
-  const wicketsLeft = Math.max(0, 10 - inn.wickets);
+  const wicketsLeft = wicketsRemaining(inn);
   if (runsNeeded <= 0) return 100;
   if (ballsLeft <= 0 || wicketsLeft <= 0) return 0;
-  const resource = (ballsLeft / (config.overs * 6)) * 0.6 + (wicketsLeft / 10) * 0.4;
+  const resource = (ballsLeft / (config.overs * 6)) * 0.6 + (wicketsLeft / Math.max(1, maxWickets(inn))) * 0.4;
   const requiredRate = runsNeeded / (ballsLeft / 6);
   const par = state.target / config.overs;
   return Math.max(2, Math.min(98, Math.round(50 + (resource - requiredRate / Math.max(par, 1) * 0.5) * 100)));
@@ -361,7 +375,7 @@ export function parScore(state: MatchState, config: MatchConfig): number {
   if (!state.target) return 0;
   const inn = state.innings[1];
   const ballsLeft = Math.max(0, config.overs * 6 - inn.legalBalls);
-  const wicketsLeft = Math.max(0, 10 - inn.wickets);
-  const resourceUsed = 1 - (ballsLeft / (config.overs * 6)) * 0.6 - (wicketsLeft / 10) * 0.4;
+  const wicketsLeft = wicketsRemaining(inn);
+  const resourceUsed = 1 - (ballsLeft / (config.overs * 6)) * 0.6 - (wicketsLeft / Math.max(1, maxWickets(inn))) * 0.4;
   return Math.round((state.target - 1) * Math.min(1, Math.max(0.2, resourceUsed)));
 }

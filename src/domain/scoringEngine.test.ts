@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replayMatchEvents } from "./scoringEngine.ts";
+import { eligibleBowlers, replayMatchEvents } from "./scoringEngine.ts";
 import { allocateOvers, flipFairCoin } from "./matchRules.ts";
 import type { DismissalType, MatchConfig, MatchEvent, SquadPlayer } from "../types";
 
@@ -104,7 +104,7 @@ test("chasing the target ends the match immediately", () => {
   ];
   const state = replayMatchEvents(config, events);
   assert.equal(state.target, 11);
-  assert.equal(state.result, "Beta won by 5 wickets");
+  assert.equal(state.result, "Beta won by 4 wickets");
   assert.equal(state.innings[1].complete, true);
 });
 
@@ -121,7 +121,7 @@ test("all out in the second innings ends the match without a chase", () => {
     });
   }
   const state = replayMatchEvents(config, events);
-  assert.equal(state.innings[1].wickets, 5);
+  assert.equal(state.innings[1].wickets, 4);
   assert.equal(state.result, "Alpha won by 8 runs");
   assert.equal(state.innings[1].complete, true);
 });
@@ -148,9 +148,51 @@ test("all out ends the innings without changing the score", () => {
   }
   const state = replayMatchEvents(config, events);
   assert.equal(state.innings[0].runs, 0);
-  assert.equal(state.innings[0].wickets, 5);
+  assert.equal(state.innings[0].wickets, 4);
   assert.equal(state.innings[0].complete, true);
   assert.equal(state.activeInnings, 2);
+});
+
+test("11 players: the innings ends at 10 wickets, not 11", () => {
+  const eleven = (prefix: string): SquadPlayer[] =>
+    Array.from({ length: 11 }, (_, i) => ({ name: `${prefix}${i + 1}`, playerId: `${prefix.toLowerCase()}${i + 1}` }));
+  const elevenConfig: MatchConfig = { ...config, teamA: { name: "Alpha", players: eleven("A") }, teamB: { name: "Beta", players: eleven("B") } };
+  const events: MatchEvent[] = [];
+  for (let i = 0; i < 10; i++) {
+    events.push(delivery(i + 1, 0, {}, { type: "bowled", batterName: `A${i + 1}` }));
+  }
+  const state = replayMatchEvents(elevenConfig, events);
+  assert.equal(state.innings[0].wickets, 10);
+  assert.equal(state.innings[0].complete, true, "innings must end after 10 wickets");
+  assert.equal(state.activeInnings, 2);
+});
+
+test("byes and leg-byes are not charged to the bowler", () => {
+  const events: MatchEvent[] = [
+    { kind: "BOWLER_CHANGE", id: "bc", seq: 1, innings: 1, bowler: "B1", at: "2026-01-01T00:00:00Z" } as MatchEvent,
+    delivery(2, 0, { byes: 2, legByes: 1 }),
+  ];
+  const state = replayMatchEvents(config, events);
+  const inn = state.innings[0];
+  const bowler = inn.bowlers.find((b) => b.name === "B1");
+  assert.equal(inn.runs, 3);
+  assert.equal(inn.extras.byes, 2);
+  assert.equal(inn.extras.legByes, 1);
+  assert.equal(bowler?.runs, 0, "byes and leg-byes must not count as bowler runs");
+  assert.equal(bowler?.overRuns, 0);
+});
+
+test("a bowler cannot be selected for two consecutive overs", () => {
+  const events: MatchEvent[] = [];
+  for (let i = 0; i < 6; i++) events.push(delivery(i + 1, 0));
+  events.push({
+    kind: "BOWLER_CHANGE", id: "bc1", seq: 7, innings: 1, bowler: "B1",
+    at: "2026-01-01T00:00:00Z",
+  } as MatchEvent);
+  const state = replayMatchEvents(config, events);
+  const options = eligibleBowlers(state, config);
+  assert.ok(options.includes("B1") === false, "previous bowler must be excluded");
+  assert.ok(options.includes("B2"), "another eligible bowler must be available");
 });
 
 test("fair coin is balanced over many flips", () => {
