@@ -45,11 +45,20 @@ const listeners = new Set<() => void>();
 let pushTimer: number | undefined;
 function persist() {
   try { localStorage.setItem(dataKey(accountId), JSON.stringify(data)); } catch { /* in-memory */ }
+  // Everything (balls, wickets, extras, corrections) is durable locally first.
+  // The pending flag survives reloads and is cleared only after a successful push.
+  try { localStorage.setItem("runova.sync.pending", "1"); } catch { /* in-memory */ }
   if (api.token()) {
     window.clearTimeout(pushTimer);
-    pushTimer = window.setTimeout(() => { void api.pushData(data); }, 300);
+    pushTimer = window.setTimeout(() => {
+      void api.pushData(data).then((ok) => { if (ok) clearPending(); });
+    }, 300);
   }
   listeners.forEach((fn) => fn());
+}
+function clearPending() { try { localStorage.removeItem("runova.sync.pending"); } catch { /* in-memory */ } }
+export function pendingSync(): boolean {
+  try { return localStorage.getItem("runova.sync.pending") === "1"; } catch { return false; }
 }
 export function notifyData() { listeners.forEach((fn) => fn()); }
 const patchTeam = (id: ID, fn: (t: Team) => Team) => {
@@ -303,7 +312,9 @@ export const store = {
   async pushNow(): Promise<boolean> {
     window.clearTimeout(pushTimer);
     if (!api.token()) return false;
-    return api.pushData(data);
+    const ok = await api.pushData(data);
+    if (ok) clearPending();
+    return ok;
   },
   async pullNow(): Promise<boolean> {
     const remote = await api.pullData<RunovaData>();

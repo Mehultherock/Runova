@@ -1,5 +1,5 @@
 import type {
-  DismissalType, Extras, MatchConfig, MatchEvent, PitchLocation, Shot, SquadPlayer,
+  DeliveryPayload, DismissalType, Extras, MatchConfig, MatchEvent, PitchLocation, Shot, SquadPlayer,
 } from "@/types";
 
 export interface BatterState {
@@ -10,6 +10,8 @@ export interface BatterState {
   fours: number;
   sixes: number;
   out: boolean;
+  retirement?: "hurt" | "out";
+  retiredHurt?: boolean;
   dismissal?: string;
   onStrike: boolean;
   order: number;
@@ -70,6 +72,7 @@ export interface MatchState {
   target: number | null;
   result: string | null;
   freeHit: boolean;
+  superOverRequired: boolean;
   firstBatting: "A" | "B";
 }
 
@@ -141,12 +144,20 @@ function deliveryLabel(runs: number, extras: Extras, wicket?: DismissalType): st
 }
 
 /** An innings ends with one batter left not out: 11 players → 10 wickets. */
-export function maxWickets(inn: InningsState): number {
-  return Math.max(1, inn.batters.length - 1);
+export function maxWickets(inn: InningsState, config?: MatchConfig): number {
+  // Last Man Standing allows the final batter to bat alone.
+  return config?.lastManStanding ? Math.max(1, inn.batters.length) : Math.max(1, inn.batters.length - 1);
 }
 
-export function wicketsRemaining(inn: InningsState): number {
-  return Math.max(0, maxWickets(inn) - inn.wickets);
+export function wicketsRemaining(inn: InningsState, config?: MatchConfig): number {
+  return Math.max(0, maxWickets(inn, config) - inn.wickets);
+}
+
+/** Powerplay status derived from the current over, no extra event required. */
+export function powerplayStatus(config: MatchConfig, legalBalls: number): { active: boolean; over: number; total: number } {
+  const total = Math.max(0, config.powerplayOvers ?? 0);
+  const balls = total * 6;
+  return { active: balls > 0 && legalBalls < balls, over: Math.min(total, legalBalls > 0 ? Math.floor(legalBalls / 6) + 1 : 1), total };
 }
 
 export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): MatchState {
@@ -158,7 +169,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
 
   const state: MatchState = {
     innings: [newInnings(firstTeam), newInnings(secondTeam)],
-    activeInnings: 1, target: null, result: null, freeHit: false, firstBatting,
+    activeInnings: 1, target: null, result: null, freeHit: false, superOverRequired: false, firstBatting,
   };
 
   ensureBowlers(state.innings[0], secondTeam);
@@ -168,7 +179,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
 
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   const undone = new Set<number>();
-  const corrected = new Map<number, { runs: number; extras: Extras; wicket?: DismissalType; shot?: Shot; commentary?: string; batterName?: string }>();
+  const corrected = new Map<number, DeliveryPayload>();
 
   // Pass 1 resolves all reversals and corrections before any delivery is replayed.
   // This makes undo/correction independent of where the audit event appears in time.
@@ -176,10 +187,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     if (event.kind === "UNDO") { undone.add(event.targetSeq); continue; }
     if (event.kind === "CORRECTION") {
       undone.delete(event.targetSeq);
-      corrected.set(event.targetSeq, {
-        runs: event.payload.runs, extras: event.payload.extras, wicket: event.payload.wicket?.type,
-        shot: event.payload.shot, commentary: event.payload.commentary, batterName: event.payload.wicket?.batterName,
-      });
+      corrected.set(event.targetSeq, event.payload);
     }
   }
 
@@ -190,6 +198,17 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       const bowling = event.innings === 1 ? secondTeam : firstTeam;
       ensureBowlers(inn, bowling);
       if (inn.bowlers.some((b) => b.name === event.bowler)) inn.bowler = event.bowler;
+      continue;
+    }
+    if (event.kind === "BATTER_RESUME") {
+      const inn = state.innings[event.innings - 1];
+      const batter = inn.batters.find((b) => b.name === event.batter);
+      if (batter && batter.retiredHurt && !batter.out) {
+        batter.retiredHurt = false;
+        batter.onStrike = true;
+        if (inn.striker !== batter.name) { inn.nonStriker = inn.striker; inn.striker = batter.name; }
+        inn.batters.forEach((b) => { b.onStrike = b.name === inn.striker; });
+      }
       continue;
     }
     if (event.kind === "INNINGS_END") {
@@ -203,19 +222,23 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       if (state.target === null) state.target = state.innings[0].runs + 1;
       const a = state.innings[0].runs;
       const b = state.innings[1].runs;
-      state.result = a === b ? "Match tied" : a > b ? `${firstTeam.name} won by ${a - b} runs` : `${secondTeam.name} won by ${wicketsRemaining(state.innings[1])} wickets`;
+      state.superOverRequired = a === b && !!config.superOver;
+      state.result = a === b ? (state.superOverRequired ? "Match tied — Super Over required" : "Match tied") : a > b ? `${firstTeam.name} won by ${a - b} runs` : `${secondTeam.name} won by ${wicketsRemaining(state.innings[1], config)} wickets`;
       continue;
     }
     if (undone.has(event.seq)) continue;
     if (event.kind === "DELIVERY" && (state.result || (state.activeInnings === 2 && event.innings === 1))) continue;
 
     type Normal = { runs: number; extras: Extras; wicket?: DismissalType; batterName?: string; newBatter?: string; shot?: Shot; commentary?: string };
-    const payload: Normal = corrected.has(event.seq)
-      ? corrected.get(event.seq)!
-      : {
-        runs: event.runs, extras: event.extras, wicket: event.wicket?.type,
-        batterName: event.wicket?.batterName, newBatter: event.wicket?.newBatter, shot: event.shot, commentary: event.commentary,
-      };
+    const correctedPayload = corrected.get(event.seq);
+    const payload: Normal = correctedPayload ? {
+      runs: correctedPayload.runs, extras: correctedPayload.extras,
+      wicket: correctedPayload.wicket?.type, batterName: correctedPayload.wicket?.batterName,
+      newBatter: correctedPayload.wicket?.newBatter, shot: correctedPayload.shot, commentary: correctedPayload.commentary,
+    } : {
+      runs: event.runs, extras: event.extras, wicket: event.wicket?.type,
+      batterName: event.wicket?.batterName, newBatter: event.wicket?.newBatter, shot: event.shot, commentary: event.commentary,
+    };
     const inn = state.innings[event.innings - 1];
     const bowling = event.innings === 1 ? secondTeam : firstTeam;
     ensureBowlers(inn, bowling);
@@ -223,7 +246,10 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     const extras = payload.extras;
     const legal = extras.wides === 0 && extras.noBalls === 0;
     const batterRuns = payload.runs;
-    const total = batterRuns + extras.wides + extras.noBalls + extras.byes + extras.legByes + extras.penalty;
+    const wideRuns = Math.max(0, config.wideRuns ?? 1);
+    const noBallRuns = Math.max(0, config.noBallRuns ?? 1);
+    const bowlerExtras = extras.wides * wideRuns + extras.noBalls * noBallRuns;
+    const total = batterRuns + bowlerExtras + extras.byes + extras.legByes + extras.penalty;
     inn.runs += total;
     inn.legalBalls += legal ? 1 : 0;
     inn.extras.wides += extras.wides;
@@ -247,10 +273,10 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     if (bowler) {
       bowler.balls += legal ? 1 : 0;
       // Byes and leg-byes are extras, not runs charged to the bowler.
-      bowler.runs += batterRuns + extras.wides + extras.noBalls;
+      bowler.runs += batterRuns + bowlerExtras;
       bowler.wides += extras.wides;
       bowler.noBalls += extras.noBalls;
-      bowler.overRuns += batterRuns + extras.wides + extras.noBalls;
+      bowler.overRuns += batterRuns + bowlerExtras;
       if (total === 0 && legal) bowler.dots += 1;
     }
     if (legal) inn.currentPartnership.balls += 1;
@@ -259,11 +285,22 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     const wicket = payload.wicket;
     if (wicket && state.freeHit && !["run out", "hit wicket", "obstructing the field", "timed out"].includes(wicket)) {
       // Illegal dismissal on a free hit — ignore the wicket but keep the runs.
+    } else if (wicket === "retired hurt") {
+      // Retired hurt is not a wicket; the batter can be brought back later.
+      const hurt = inn.batters.find((b) => b.name === (payload.batterName ?? inn.striker)) ?? striker;
+      if (hurt && !hurt.out) {
+        hurt.retiredHurt = true;
+        hurt.retirement = "hurt";
+        const chosen = payload.newBatter ? inn.batters.find((b) => b.name === payload.newBatter && !b.out && !b.retiredHurt) : undefined;
+        const next = chosen ?? inn.batters.find((b) => !b.out && !b.retiredHurt && !b.onStrike);
+        if (next) { next.onStrike = true; if (hurt.name === inn.striker) inn.striker = next.name; else inn.nonStriker = next.name; }
+      }
     } else if (wicket) {
       const outBatter = inn.batters.find((b) => b.name === (payload.batterName ?? inn.striker)) ?? striker;
       if (outBatter && !outBatter.out) {
         outBatter.out = true;
         outBatter.dismissal = wicket;
+        if (wicket === "retired out") outBatter.retirement = "out";
         inn.wickets += 1;
         inn.fallOfWickets.push({
           wicket: inn.wickets, runs: inn.runs, batter: outBatter.name, over: oversLabel(inn.legalBalls),
@@ -272,7 +309,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
         inn.currentPartnership = { runs: 0, balls: 0 };
         if (bowler && bowlerCredit(wicket)) bowler.wickets += 1;
         const chosen = payload.newBatter ? inn.batters.find((b) => b.name === payload.newBatter && !b.out) : undefined;
-        const next = chosen ?? inn.batters.find((b) => !b.out && !b.onStrike);
+        const next = chosen ?? inn.batters.find((b) => !b.out && !b.retiredHurt && !b.onStrike);
         if (next && outBatter.name === inn.striker) {
           next.onStrike = true;
           inn.striker = next.name;
@@ -284,7 +321,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     }
 
     const odd = (batterRuns + extras.byes + extras.legByes) % 2 === 1;
-    if (odd && inn.wickets < maxWickets(inn)) {
+    if (odd && inn.wickets < maxWickets(inn, config)) {
       const prevStriker = inn.striker;
       inn.striker = inn.nonStriker;
       inn.nonStriker = prevStriker;
@@ -306,7 +343,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     inn.allBalls.push(record);
     inn.recentBalls = [...inn.recentBalls, record].slice(-12);
 
-    state.freeHit = extras.noBalls > 0;
+    state.freeHit = extras.noBalls > 0 && (config.freeHitEnabled ?? true);
 
     if (inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
       const prevStriker = inn.striker;
@@ -320,13 +357,13 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
 
     // Automatic innings / match completion from the recorded ball itself.
     const maxBalls = Math.max(1, config.overs) * 6;
-    const allOut = inn.batters.length > 0 && inn.wickets >= maxWickets(inn);
+    const allOut = inn.batters.length > 0 && inn.wickets >= maxWickets(inn, config);
     const oversDone = inn.legalBalls >= maxBalls;
     const chased = state.activeInnings === 2 && state.target !== null && inn.runs >= state.target;
     if (chased) {
       inn.complete = true;
       state.innings[0].complete = true;
-      state.result = `${secondTeam.name} won by ${wicketsRemaining(inn)} wickets`;
+      state.result = `${secondTeam.name} won by ${wicketsRemaining(inn, config)} wickets`;
     } else if (allOut || oversDone) {
       inn.complete = true;
       if (state.activeInnings === 1) {
@@ -336,14 +373,30 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       } else {
         state.innings[0].complete = true;
         const a = state.innings[0].runs, b = state.innings[1].runs;
-        state.result = a === b ? "Match tied"
+        state.superOverRequired = a === b && !!config.superOver;
+        state.result = a === b ? (state.superOverRequired ? "Match tied — Super Over required" : "Match tied")
           : a > b ? `${firstTeam.name} won by ${a - b} runs`
-            : `${secondTeam.name} won by ${wicketsRemaining(inn)} wickets`;
+            : `${secondTeam.name} won by ${wicketsRemaining(inn, config)} wickets`;
       }
     }
   }
 
   return state;
+}
+
+/** The last delivery that still counts, skipping undone balls. */
+export function lastEffectiveDelivery(events: MatchEvent[]): (MatchEvent & { kind: "DELIVERY" }) | null {
+  const ordered = [...events].sort((a, b) => a.seq - b.seq);
+  const undone = new Set<number>();
+  for (const event of ordered) {
+    if (event.kind === "UNDO") undone.add(event.targetSeq);
+    if (event.kind === "CORRECTION") undone.delete(event.targetSeq);
+  }
+  for (let i = ordered.length - 1; i >= 0; i -= 1) {
+    const event = ordered[i];
+    if (event.kind === "DELIVERY" && !undone.has(event.seq)) return event;
+  }
+  return null;
 }
 
 export function eligibleBowlers(state: MatchState, config: MatchConfig): string[] {
@@ -362,10 +415,10 @@ export function winProbability(state: MatchState, config: MatchConfig): number {
   const inn = state.innings[1];
   const runsNeeded = Math.max(0, state.target - inn.runs);
   const ballsLeft = Math.max(0, config.overs * 6 - inn.legalBalls);
-  const wicketsLeft = wicketsRemaining(inn);
+  const wicketsLeft = wicketsRemaining(inn, config);
   if (runsNeeded <= 0) return 100;
   if (ballsLeft <= 0 || wicketsLeft <= 0) return 0;
-  const resource = (ballsLeft / (config.overs * 6)) * 0.6 + (wicketsLeft / Math.max(1, maxWickets(inn))) * 0.4;
+  const resource = (ballsLeft / (config.overs * 6)) * 0.6 + (wicketsLeft / Math.max(1, maxWickets(inn, config))) * 0.4;
   const requiredRate = runsNeeded / (ballsLeft / 6);
   const par = state.target / config.overs;
   return Math.max(2, Math.min(98, Math.round(50 + (resource - requiredRate / Math.max(par, 1) * 0.5) * 100)));
@@ -375,7 +428,7 @@ export function parScore(state: MatchState, config: MatchConfig): number {
   if (!state.target) return 0;
   const inn = state.innings[1];
   const ballsLeft = Math.max(0, config.overs * 6 - inn.legalBalls);
-  const wicketsLeft = wicketsRemaining(inn);
-  const resourceUsed = 1 - (ballsLeft / (config.overs * 6)) * 0.6 - (wicketsLeft / Math.max(1, maxWickets(inn))) * 0.4;
+  const wicketsLeft = wicketsRemaining(inn, config);
+  const resourceUsed = 1 - (ballsLeft / (config.overs * 6)) * 0.6 - (wicketsLeft / Math.max(1, maxWickets(inn, config))) * 0.4;
   return Math.round((state.target - 1) * Math.min(1, Math.max(0.2, resourceUsed)));
 }

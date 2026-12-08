@@ -40,7 +40,9 @@ export default function App() {
     return () => { unsubscribe(); };
   }, []);
 
-  if (!user) {
+  // Public scorecards, player cards and overlays are readable without an account.
+  const publicRoute = pathname.startsWith("/p/match/") || pathname.startsWith("/p/player/") || pathname.startsWith("/overlay/");
+  if (!user && !publicRoute) {
     return (
       <div className="auth-shell">
         <div className="auth-brand"><span className="brand-mark">R</span><span className="brand-name italic">RUNOVA</span><span className="brand-tag">Every ball. Counted right.</span></div>

@@ -201,7 +201,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .prob-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; margin: 9px 0 5px; max-width: 330px; }
 .prob-bar div { height: 100%; background: var(--accent); transition: width .5s ease; }
 .run-pad { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 12px; }
-.run-btn { aspect-ratio: 1; border: 1px solid var(--border); border-radius: 11px; background: var(--raised); color: var(--text); font-family: var(--font-display); font-size: 24px; font-weight: 700; cursor: pointer; transition: var(--t); }
+.run-btn { aspect-ratio: 1; min-height: 62px; border: 1px solid var(--border); border-radius: 12px; background: var(--raised); color: var(--text); font-family: var(--font-display); font-size: 32px; font-weight: 700; cursor: pointer; transition: var(--t); }
 .run-btn:hover { background: var(--accent); color: var(--accent-ink); }
 .control-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
 .inline-panel { margin-top: 12px; padding: 13px; border: 1px solid rgba(198,255,61,.3); border-radius: 10px; background: rgba(198,255,61,.05); }
@@ -298,6 +298,19 @@ tbody tr:last-child td { border-bottom: 0; }
 .toss-copy { display: grid; gap: 8px; justify-items: start; }
 .toss-result { margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(198,255,61,.1); border: 1px solid rgba(198,255,61,.3); font-size: 13px; }
 @media (max-width: 700px) { .toss-stage { grid-template-columns: 1fr; padding: 20px; } }
+/* Phase 2 scorer UI */
+.live-score-hero { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; background: linear-gradient(120deg, var(--surface), var(--raised)); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; }
+.live-score-hero .score-line { font-size: 38px; }
+.live-score-hero .overs { font-size: 16px; }
+.recent-ball-strip { display: flex; gap: 5px; flex-wrap: wrap; min-height: 28px; }
+.ball-button { border: 0; background: none; padding: 0; cursor: pointer; }
+.ball-button:hover { filter: brightness(1.5); }
+.free-hit-banner { margin-bottom: 12px; padding: 11px 16px; border-radius: 11px; background: rgba(198,255,61,.12); border: 1px solid rgba(198,255,61,.4); color: var(--accent); font-size: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.free-hit-banner.super-over { background: rgba(168,85,247,.16); border-color: rgba(168,85,247,.45); color: #d8b4fe; }
+.powerplay-badge { display: inline-block; margin-bottom: 10px; font-family: var(--font-display); font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--four); background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); border-radius: 999px; padding: 4px 12px; }
+.share-notice { font-size: 11px; color: var(--accent); align-self: center; }
+.extra-btn, .big-action { min-height: 52px; font-size: 14px; }
+@media (max-width: 600px) { .run-btn { min-height: 70px; } .extra-btn, .big-action { min-height: 58px; font-size: 15px; } }
 
 /* ---------- Scroll story ---------- */
 .story {

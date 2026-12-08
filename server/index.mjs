@@ -317,9 +317,25 @@ const server = http.createServer(async (req, res) => {
       const account = await authenticate(req);
       if (!account) return json(res, 401, { error: "Not signed in." });
       const b = await readBody(req);
+      const payload = b.data ?? emptyDataset();
       await run("INSERT INTO datasets (account_id,data,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
-        [account.id, JSON.stringify(b.data ?? emptyDataset()), new Date().toISOString()]);
+        [account.id, JSON.stringify(payload), new Date().toISOString()]);
+      // Keep a public, read-only copy of each match so shared live links work
+      // on any device, even before/without signing in.
+      const now = new Date().toISOString();
+      for (const match of Array.isArray(payload.matches) ? payload.matches : []) {
+        if (!match?.id) continue;
+        await run("INSERT INTO public_matches (match_id,account_id,data,updated_at) VALUES (?,?,?,?) ON CONFLICT(match_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+          [match.id, account.id, JSON.stringify(match), now]);
+      }
       return json(res, 200, { ok: true });
+    }
+
+    if (route.startsWith("/api/public/match/") && req.method === "GET") {
+      const matchId = decodeURIComponent(route.slice("/api/public/match/".length));
+      const row = await one("SELECT data FROM public_matches WHERE match_id = ?", [matchId]);
+      if (!row) return json(res, 404, { error: "Match not found" });
+      return json(res, 200, { match: parseData(row.data) });
     }
 
     return json(res, 404, { error: "Not found" });

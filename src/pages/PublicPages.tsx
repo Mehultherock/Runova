@@ -1,7 +1,9 @@
-import { useMemo } from "react";
-import { replayMatchEvents } from "@/domain/scoringEngine";
+import { useEffect, useMemo, useState } from "react";
+import { powerplayStatus, replayMatchEvents } from "@/domain/scoringEngine";
 import { calculateCareerStats } from "@/domain/stats";
 import { useRunovaData } from "@/data/store";
+import { api } from "@/lib/api";
+import type { Match } from "@/types";
 import { navigate } from "@/router";
 
 function Shell({ children, title }: { children: React.ReactNode; title: string }) {
@@ -26,13 +28,43 @@ function Shell({ children, title }: { children: React.ReactNode; title: string }
 
 export function PublicScorecardPage({ matchId }: { matchId: string }) {
   const { matches } = useRunovaData();
-  const match = matches.find((m) => m.id === matchId);
+  const local = matches.find((m) => m.id === matchId);
+  const [remote, setRemote] = useState<Match | null>(null);
+  const [loading, setLoading] = useState(!local);
+
+  useEffect(() => {
+    if (local) return;
+    let alive = true;
+    setLoading(true);
+    void api.request<{ match: Match }>(`/public/match/${encodeURIComponent(matchId)}`, { auth: false })
+      .then((result) => { if (alive) setRemote(result.match); })
+      .catch(() => { if (alive) setRemote(null); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [matchId, local]);
+
+  const match = local ?? remote;
   const state = useMemo(() => (match ? replayMatchEvents(match.config, match.events) : null), [match]);
-  if (!match || !state) return <Shell title="Match not found"><p className="hint">This match is not available or was removed.</p></Shell>;
+  if (!match || !state) return <Shell title={loading ? "Loading scorecard…" : "Match not found"}>
+    <p className="hint">{loading ? "Fetching the latest public score." : "This match is not available or was removed."}</p>
+  </Shell>;
   const cfg = match.config;
+  const active = state.innings[state.activeInnings - 1];
+  const power = powerplayStatus(cfg, active.legalBalls);
+  const rr = active.legalBalls ? (active.runs / (active.legalBalls / 6)).toFixed(2) : "0.00";
   return (
     <Shell title={cfg.title}>
-      <p className="hint" style={{ marginBottom: 18 }}>{cfg.format} · {cfg.overs} overs · {cfg.venue} · {state.result ?? "Live"}</p>
+      <div className="live-score-hero">
+        <div><span className="stat-label">Live score</span><div className="score-line num">{active.runs}/{active.wickets} <span className="overs">{Math.floor(active.legalBalls / 6)}.{active.legalBalls % 6} ov</span></div></div>
+        <div><span className="stat-label">Run rate</span><div className="stat-value num">{rr}</div></div>
+        {state.target !== null && <div><span className="stat-label">Target</span><div className="stat-value num">{state.target}</div></div>}
+      </div>
+      <div className="chip-row" style={{ margin: "10px 0 18px" }}>
+        <span className="badge badge-lime">{cfg.format} · {cfg.overs} overs</span>
+        {power.active && <span className="badge badge-lime">Powerplay · {power.over}/{power.total}</span>}
+        {state.freeHit && <span className="badge badge-lime">Free hit</span>}
+        {state.result && <span className="badge">{state.result}</span>}
+      </div>
       <div className="grid-2">
         {[1, 2].map((n) => {
           const inn = state.innings[n - 1];
@@ -42,7 +74,7 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
               <div className="row-title">{name} — {inn.runs}/{inn.wickets}</div>
               <table style={{ marginTop: 8 }}>
                 <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead>
-                <tbody>{inn.batters.map((b) => <tr key={b.name}><td>{b.name}{b.out ? ` (${b.dismissal})` : " *"}</td><td className="num">{b.runs}</td><td className="num">{b.balls}</td><td className="num">{b.fours}</td><td className="num">{b.sixes}</td></tr>)}</tbody>
+                <tbody>{inn.batters.map((b) => <tr key={b.name}><td>{b.name}{b.out ? ` (${b.dismissal})` : b.retiredHurt ? " (retired hurt)" : " *"}</td><td className="num">{b.runs}</td><td className="num">{b.balls}</td><td className="num">{b.fours}</td><td className="num">{b.sixes}</td></tr>)}</tbody>
               </table>
               <div className="row-title" style={{ marginTop: 12 }}>Bowling</div>
               <table><thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{inn.bowlers.map((b) => <tr key={b.name}><td>{b.name}</td><td className="num">{(b.balls / 6).toFixed(1)}</td><td className="num">{b.runs}</td><td className="num">{b.wickets}</td></tr>)}</tbody></table>
@@ -50,7 +82,17 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
           );
         })}
       </div>
-      <p className="hint" style={{ marginTop: 16 }}>Toss: {state.firstBatting === "A" ? cfg.teamA.name : cfg.teamB.name} chose to {cfg.tossDecision}.</p>
+      <div className="grid-2" style={{ marginTop: 16 }}>
+        <div>
+          <div className="card-title">Recent balls</div>
+          <div className="recent-ball-strip" style={{ marginTop: 8 }}>{active.recentBalls.length ? active.recentBalls.map((b) => <span key={b.seq} className={`ball ${b.wicket ? "wicket" : b.runs === 6 ? "six" : b.runs === 4 ? "boundary" : ""}`}>{b.wicket ? "W" : b.runs}</span>) : <span className="hint">No deliveries yet</span>}</div>
+        </div>
+        <div>
+          <div className="card-title">Fall of wickets</div>
+          <p className="hint" style={{ marginTop: 8 }}>{active.fallOfWickets.length ? active.fallOfWickets.map((f) => `${f.wicket}/${f.runs} (${f.batter}, ${f.over})`).join(" · ") : "No wickets yet"}</p>
+        </div>
+      </div>
+      <p className="hint" style={{ marginTop: 16 }}>Toss: {state.firstBatting === "A" ? cfg.teamA.name : cfg.teamB.name} chose to {cfg.tossDecision}. · Shared by the scorer; updates after sync.</p>
     </Shell>
   );
 }

@@ -41,6 +41,10 @@ export async function initDb() {
       CREATE TABLE IF NOT EXISTS datasets (
         account_id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS public_matches (
+        match_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, data JSONB NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS public_matches_account_idx ON public_matches(account_id);
       CREATE TABLE IF NOT EXISTS otp_codes (
         phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at BIGINT NOT NULL
       );
@@ -88,6 +92,10 @@ export async function initDb() {
     CREATE TABLE IF NOT EXISTS datasets (
       account_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS public_matches (
+      match_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS public_matches_account_idx ON public_matches(account_id);
     CREATE TABLE IF NOT EXISTS otp_codes (
       phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at INTEGER NOT NULL
     );

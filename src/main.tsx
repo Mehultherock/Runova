@@ -32,8 +32,9 @@ function Root() {
   const [full3d] = useState(introCapable);
 
   useEffect(() => {
-    if (api.token()) void api.pullData<RunovaData>().then((remote) => { if (remote) store.hydrate(remote); });
-    const flush = () => { if (api.token()) void store.pushNow(); };
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    if (api.token() && navigator.onLine) void api.pullData<RunovaData>().then((remote) => { if (remote) store.hydrate(remote); });
+    const flush = () => { if (api.token() && navigator.onLine) void store.pushNow(); };
     window.addEventListener("beforeunload", flush);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
     return () => { window.removeEventListener("beforeunload", flush); };

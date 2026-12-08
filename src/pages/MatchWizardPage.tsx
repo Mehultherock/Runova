@@ -40,6 +40,14 @@ export function MatchWizardPage() {
   const [createFor, setCreateFor] = useState<"A" | "B">("A");
   const [tempNameA, setTempNameA] = useState("");
   const [tempNameB, setTempNameB] = useState("");
+  const [commonPlayer, setCommonPlayer] = useState(false);
+  const [lastManStanding, setLastManStanding] = useState(false);
+  const [superOver, setSuperOver] = useState(false);
+  const [freeHitEnabled, setFreeHitEnabled] = useState(true);
+  const [wideRuns, setWideRuns] = useState(1);
+  const [noBallRuns, setNoBallRuns] = useState(1);
+  const [powerplayOverride, setPowerplayOverride] = useState(0);
+  const [houseNotes, setHouseNotes] = useState("");
 
   const teamA = data.teams.find((t) => t.id === teamAId);
   const teamB = data.teams.find((t) => t.id === teamBId);
@@ -143,8 +151,11 @@ export function MatchWizardPage() {
       tournamentId: format === "Tournament" ? tournamentId : undefined,
       tournamentName: format === "Tournament" ? tournament?.name : undefined,
       overs, ballType,
-      powerplayOvers: Math.min(allocA.powerplayOvers, allocB.powerplayOvers),
+      powerplayOvers: powerplayOverride > 0 ? Math.min(powerplayOverride, overs) : Math.min(allocA.powerplayOvers, allocB.powerplayOvers),
       maxOversPerBowler: Math.min(allocA.maxOversPerBowler, allocB.maxOversPerBowler),
+      commonPlayer, lastManStanding, superOver, freeHitEnabled,
+      wideRuns: Math.max(0, wideRuns), noBallRuns: Math.max(0, noBallRuns),
+      houseRules: houseNotes.trim() || undefined,
       tossWinner, tossDecision: decision,
       teamA: { teamId: teamA?.id, name: teamA?.name ?? (tempNameA.trim() || "Team A"), players: squads.A.filter((p) => p.name) },
       teamB: { teamId: teamB?.id, name: teamB?.name ?? (tempNameB.trim() || "Team B"), players: squads.B.filter((p) => p.name) },
@@ -195,6 +206,20 @@ export function MatchWizardPage() {
             <div className="field"><label>Region *</label><input className="input" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Broad area only" /></div>
             <div className="field"><label>Ball type</label><select className="select" value={ballType} onChange={(e) => setBallType(e.target.value)}><option>Tennis-ball</option><option>Leather-ball</option><option>Soft-ball</option></select></div>
             <div className="field"><label>Overs *</label><input className="input" type="number" min={1} max={450} value={overs} onChange={(e) => setOvers(Number(e.target.value))} /></div>
+            <div className="field"><label>Powerplay overs (0 = auto)</label><input className="input" type="number" min={0} max={Math.max(1, overs)} value={powerplayOverride} onChange={(e) => setPowerplayOverride(Number(e.target.value))} /></div>
+            <div className="field"><label>Wide counts as</label><select className="select" value={wideRuns} onChange={(e) => setWideRuns(Number(e.target.value))}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n} run{n === 1 ? "" : "s"} + 1 penalty</option>)}</select></div>
+            <div className="field"><label>No-ball counts as</label><select className="select" value={noBallRuns} onChange={(e) => setNoBallRuns(Number(e.target.value))}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n} run{n === 1 ? "" : "s"} + 1 penalty</option>)}</select></div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}>
+              <label>House rules</label>
+              <div className="chip-row">
+                <button className={`chip ${commonPlayer ? "active" : ""}`} onClick={() => setCommonPlayer((v) => !v)}>Common player</button>
+                <button className={`chip ${lastManStanding ? "active" : ""}`} onClick={() => setLastManStanding((v) => !v)}>Last Man Standing</button>
+                <button className={`chip ${superOver ? "active" : ""}`} onClick={() => setSuperOver((v) => !v)}>Super Over on tie</button>
+                <button className={`chip ${freeHitEnabled ? "active" : ""}`} onClick={() => setFreeHitEnabled((v) => !v)}>Free hit after no-ball</button>
+              </div>
+              <span className="hint">Common player: add the same player to both squads below. Retire Hurt and other ball types are available while scoring.</span>
+            </div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}><label>Custom ground rules (optional)</label><input className="input" value={houseNotes} onChange={(e) => setHouseNotes(e.target.value)} placeholder="e.g. tennis ball, 2 runs per wide, last man bats" /></div>
             {format === "Tournament" && (
               <div className="field" style={{ gridColumn: "1 / -1" }}>
                 <label>Tournament *</label>

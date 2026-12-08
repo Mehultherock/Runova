@@ -18,7 +18,7 @@ const config: MatchConfig = {
 const delivery = (
   seq: number, runs: number,
   extras: Partial<{ wides: number; noBalls: number; byes: number; legByes: number; penalty: number }> = {},
-  wicket?: { type: DismissalType; batterName: string; fielder?: string },
+  wicket?: { type: DismissalType; batterName: string; fielder?: string; newBatter?: string },
 ): MatchEvent => ({
   kind: "DELIVERY", id: `d${seq}`, seq, innings: 1, at: "2026-01-01T00:00:00Z", runs,
   extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, ...extras },
@@ -180,6 +180,42 @@ test("byes and leg-byes are not charged to the bowler", () => {
   assert.equal(inn.extras.legByes, 1);
   assert.equal(bowler?.runs, 0, "byes and leg-byes must not count as bowler runs");
   assert.equal(bowler?.overRuns, 0);
+});
+
+test("retired hurt does not count as a wicket and can resume", () => {
+  const events: MatchEvent[] = [
+    delivery(1, 0, {}, { type: "retired hurt", batterName: "A1", newBatter: "A3" }),
+    { kind: "BATTER_RESUME", id: "r1", seq: 2, innings: 1, batter: "A1", at: "2026-01-01T00:00:00Z" } as MatchEvent,
+  ];
+  const state = replayMatchEvents(config, events);
+  assert.equal(state.innings[0].wickets, 0);
+  assert.equal(state.innings[0].striker, "A1");
+  assert.equal(state.innings[0].batters.find((b) => b.name === "A1")?.retiredHurt, false);
+});
+
+test("custom wide and no-ball runs are applied", () => {
+  const house: MatchConfig = { ...config, wideRuns: 2, noBallRuns: 2 };
+  const state = replayMatchEvents(house, [delivery(1, 0, { wides: 1 }), delivery(2, 0, { noBalls: 1 })]);
+  assert.equal(state.innings[0].runs, 4);
+  assert.equal(state.innings[0].legalBalls, 0);
+});
+
+test("Last Man Standing ends at all batters out; Super Over flag marks a tie", () => {
+  const eleven = (prefix: string): SquadPlayer[] =>
+    Array.from({ length: 11 }, (_, i) => ({ name: `${prefix}${i + 1}`, playerId: `${prefix.toLowerCase()}${i + 1}` }));
+  const house: MatchConfig = { ...config, teamA: { name: "Alpha", players: eleven("A") }, teamB: { name: "Beta", players: eleven("B") }, lastManStanding: true, superOver: true };
+  const events: MatchEvent[] = [];
+  for (let i = 0; i < 11; i++) events.push(delivery(i + 1, 0, {}, { type: "bowled", batterName: `A${i + 1}` }));
+  const state = replayMatchEvents(house, events);
+  assert.equal(state.innings[0].wickets, 11);
+  assert.equal(state.innings[0].complete, true);
+
+  const oneOver: MatchConfig = { ...house, overs: 1 };
+  const tieEvents: MatchEvent[] = [{ kind: "INNINGS_END", id: "ie", seq: 12, innings: 1, at: "2026-01-01T00:00:01Z" }];
+  for (let i = 0; i < 6; i++) tieEvents.push({ ...delivery(13 + i, 0), innings: 2 } as MatchEvent);
+  const tie = replayMatchEvents(oneOver, tieEvents);
+  assert.equal(tie.superOverRequired, true);
+  assert.equal(tie.result, "Match tied — Super Over required");
 });
 
 test("a bowler cannot be selected for two consecutive overs", () => {

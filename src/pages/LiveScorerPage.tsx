@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, Mic, RotateCcw, ShieldCheck, Wifi, WifiOff } from "lucide-react";
+import { Bell, Mic, RotateCcw, Share2, ShieldCheck, Wifi, WifiOff } from "lucide-react";
 import { listenOnce, parseVoiceCommand, type VoiceCommand } from "@/lib/voiceScoring";
 import { PitchMapPicker } from "@/components/PitchMapPicker";
 import { FieldVisualizer } from "@/components/FieldVisualizer";
@@ -7,16 +7,17 @@ import type { PitchLocation } from "@/types";
 import { BallDot, LiveBadge } from "@/components/Broadcast";
 import { enableNotifications, notify } from "@/lib/notifications";
 import { ShotWagonWheelPicker } from "@/components/ShotWagonWheelPicker";
-import { store, useRunovaData } from "@/data/store";
+import { pendingSync, store, useRunovaData } from "@/data/store";
 import { publishMatchToPassports } from "@/domain/publish";
 import { DISMISSALS } from "@/domain/matchRules";
-import { eligibleBowlers, parScore, replayMatchEvents, winProbability } from "@/domain/scoringEngine";
+import { eligibleBowlers, lastEffectiveDelivery, parScore, powerplayStatus, replayMatchEvents, winProbability } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
-import type { DismissalType, Shot } from "@/types";
+import type { DismissalType, Extras, Match, MatchConfig, Shot } from "@/types";
 
 interface Props { matchId: string }
 
 const runRate = (runs: number, balls: number) => balls > 0 ? ((runs / balls) * 6).toFixed(2) : "0.00";
+const FREE_HIT_DISMISSALS: DismissalType[] = ["run out", "hit wicket", "obstructing the field", "timed out"];
 
 export function LiveScorerPage({ matchId }: Props) {
   const data = useRunovaData();
@@ -29,6 +30,11 @@ export function LiveScorerPage({ matchId }: Props) {
   const [fielder, setFielder] = useState("");
   const [showCorrection, setShowCorrection] = useState(false);
   const [correctionRuns, setCorrectionRuns] = useState(0);
+  const [correctionSeq, setCorrectionSeq] = useState<number | null>(null);
+  const [correctionExtras, setCorrectionExtras] = useState<Extras>({ wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 });
+  const [correctionWicket, setCorrectionWicket] = useState<DismissalType | "">("");
+  const [shareNotice, setShareNotice] = useState("");
+  const [resumeBatter, setResumeBatter] = useState("");
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [nextBowler, setNextBowler] = useState("");
@@ -49,6 +55,11 @@ export function LiveScorerPage({ matchId }: Props) {
   }, []);
 
   const state = useMemo(() => match ? replayMatchEvents(match.config, match.events) : null, [match]);
+  const dismissalOptions = state?.freeHit ? DISMISSALS.filter((d) => FREE_HIT_DISMISSALS.includes(d)) : DISMISSALS;
+
+  useEffect(() => {
+    if (state?.freeHit && !FREE_HIT_DISMISSALS.includes(dismissal)) setDismissal("run out");
+  }, [state?.freeHit]);
 
   useEffect(() => {
     if (!match || !state?.result || match.status === "completed") return;
@@ -93,6 +104,17 @@ export function LiveScorerPage({ matchId }: Props) {
   const battingName = state.activeInnings === 1 ? cfg.teamA.name : cfg.teamB.name;
   const bowlingName = state.activeInnings === 1 ? cfg.teamB.name : cfg.teamA.name;
   const lastDelivery = [...match.events].reverse().find((e) => e.kind === "DELIVERY");
+  const effectiveBall = lastEffectiveDelivery(match.events);
+  const canCorrect = !!effectiveBall && match.status === "live" && !state.result;
+  const openCorrection = (seq?: number) => {
+    const target = seq === undefined ? effectiveBall : match.events.find((e) => e.kind === "DELIVERY" && e.seq === seq);
+    if (!target || target.kind !== "DELIVERY") return;
+    setCorrectionSeq(target.seq);
+    setCorrectionRuns(target.runs);
+    setCorrectionExtras({ ...target.extras });
+    setCorrectionWicket(target.wicket?.type ?? "");
+    setShowCorrection(true);
+  };
   const winPct = winProbability(state, cfg);
 
   const nextSeq = () => match.events.length + 1;
@@ -115,17 +137,32 @@ export function LiveScorerPage({ matchId }: Props) {
     setShot(null); setNote(""); setShowWicket(false); setPitch(null); setNewBatter("");
   };
   const undo = () => {
-    if (!lastDelivery) return;
-    store.appendEvent(match.id, { kind: "UNDO", id: crypto.randomUUID(), seq: nextSeq(), targetSeq: lastDelivery.seq, at: new Date().toISOString() });
+    if (!effectiveBall || match.status !== "live" || state.result) return;
+    store.appendEvent(match.id, { kind: "UNDO", id: crypto.randomUUID(), seq: nextSeq(), targetSeq: effectiveBall.seq, at: new Date().toISOString() });
+    setShowCorrection(false); setCorrectionSeq(null);
   };
   const correct = () => {
-    if (!lastDelivery || lastDelivery.kind !== "DELIVERY") return;
+    if (!canCorrect || !effectiveBall) return;
+    const targetSeq = correctionSeq ?? effectiveBall.seq;
+    const original = match.events.find((e) => e.kind === "DELIVERY" && e.seq === targetSeq);
+    const originalWicket = original?.kind === "DELIVERY" ? original.wicket : undefined;
     store.appendEvent(match.id, {
-      kind: "CORRECTION", id: crypto.randomUUID(), seq: nextSeq(), targetSeq: lastDelivery.seq,
-      payload: { runs: correctionRuns, extras: lastDelivery.extras, wicket: lastDelivery.wicket, shot: lastDelivery.shot, commentary: lastDelivery.commentary },
+      kind: "CORRECTION", id: crypto.randomUUID(), seq: nextSeq(), targetSeq,
+      payload: {
+        runs: correctionRuns,
+        extras: correctionExtras,
+        wicket: correctionWicket ? {
+          type: correctionWicket,
+          batterName: originalWicket?.batterName ?? inn.striker,
+          fielder: originalWicket?.fielder,
+          newBatter: originalWicket?.newBatter,
+        } : undefined,
+        shot: original?.kind === "DELIVERY" ? original.shot : undefined,
+        commentary: original?.kind === "DELIVERY" ? original.commentary : undefined,
+      },
       at: new Date().toISOString(),
     });
-    setShowCorrection(false); setCorrectionRuns(0);
+    setShowCorrection(false); setCorrectionSeq(null);
   };
   const endInnings = () => {
     store.appendEvent(match.id, { kind: "INNINGS_END", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2, at: new Date().toISOString() });
@@ -134,6 +171,25 @@ export function LiveScorerPage({ matchId }: Props) {
     store.appendEvent(match.id, { kind: "MATCH_END", id: crypto.randomUUID(), seq: nextSeq(), at: new Date().toISOString() });
     store.setMatchStatus(match.id, "completed");
     notify("Match result", `${cfg.title}: ${state.result ?? "completed"}`);
+  };
+  const shareLive = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#/p/match/${match.id}`;
+    const payload = { title: `${cfg.title} — live score`, text: `Watch ${cfg.title} live on RUNOVA`, url };
+    try {
+      const shareFn = (navigator as unknown as { share?: (data: ShareData) => Promise<void> }).share;
+      if (shareFn) await shareFn(payload);
+      else await navigator.clipboard.writeText(url);
+      setShareNotice(shareFn ? "Shared" : "Public link copied");
+    } catch { setShareNotice("Share cancelled"); }
+    window.setTimeout(() => setShareNotice(""), 2200);
+  };
+  const startSuperOver = () => {
+    const superConfig: MatchConfig = {
+      ...cfg, title: `${cfg.title} — Super Over`, overs: 1, powerplayOvers: 0,
+      maxOversPerBowler: 1, superOver: false, tournamentId: undefined,
+    };
+    const created: Match = store.addMatch(superConfig);
+    navigate(`/matches/${created.id}/score`);
   };
 
   const availableBatters = inn.batters.filter((b) => !b.out && b.name !== inn.striker && b.name !== inn.nonStriker);
@@ -169,12 +225,18 @@ export function LiveScorerPage({ matchId }: Props) {
           <p className="page-sub">{cfg.format} · {cfg.overs} overs · {cfg.venue} · {battingName} batting</p>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <span className={`badge ${online ? "badge-lime" : ""}`}>{online ? <><Wifi size={12} /> Online · events saved locally</> : <><WifiOff size={12} /> Offline · queued locally</>}</span>
+          <span className={`badge ${online && !pendingSync() ? "badge-lime" : ""}`}>{online ? <><Wifi size={12} /> {pendingSync() ? "Syncing queued events…" : "Online · all events saved"}</> : <><WifiOff size={12} /> Offline · scoring continues locally</>}</span>
           <button className="btn btn-ghost" onClick={() => setLocked((v) => !v)}>{locked ? "🔒 Locked" : "🔓 Lock"}</button>
           <button className="btn btn-ghost" onClick={() => { void enableNotifications().then((ok: boolean) => setVoiceError(ok ? "Match notifications enabled." : "Notifications were not permitted.")); }}><Bell size={14} /> Alerts</button>
+          <button className="btn btn-ghost" onClick={() => void shareLive()}><Share2 size={14} /> Share live</button>
           <button className="btn btn-ghost" onClick={() => navigate(`/matches/${match.id}`)}>Match centre</button>
+          {shareNotice && <span className="share-notice">{shareNotice}</span>}
         </div>
       </div>
+
+      {state.freeHit && <div className="free-hit-banner"><b>FREE HIT</b> — next ball is free. Only run out, hit wicket, obstruction or timed out can dismiss the batter.</div>}
+      {powerplayStatus(cfg, inn.legalBalls).active && <div className="powerplay-badge">Powerplay · over {powerplayStatus(cfg, inn.legalBalls).over} of {powerplayStatus(cfg, inn.legalBalls).total}</div>}
+      {state.superOverRequired && <div className="free-hit-banner super-over"><b>SUPER OVER REQUIRED</b> <button className="btn btn-primary btn-sm" onClick={startSuperOver}>Start Super Over</button></div>}
 
       <section className="scoreboard">
         <div>
@@ -212,9 +274,9 @@ export function LiveScorerPage({ matchId }: Props) {
         <div className="card card-pad">
           <div className="stat-label">Recent balls</div>
           <div className="ball-strip">
-            {inn.recentBalls.length === 0 ? <span className="hint">No deliveries yet</span> : inn.recentBalls.map((b) => <BallDot key={b.seq} value={b.wicket ? "W" : Object.values(b.extras).some(Boolean) ? "E" : b.runs} />)}
+            {inn.recentBalls.length === 0 ? <span className="hint">No deliveries yet</span> : inn.recentBalls.map((b) => <button key={b.seq} className="ball-button" title={`Correct delivery #${b.seq}`} onClick={() => openCorrection(b.seq)}><BallDot value={b.wicket ? "W" : Object.values(b.extras).some(Boolean) ? "E" : b.runs} /></button>)}
           </div>
-          <div className="hint" style={{ marginTop: 10 }}>Extras: {inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty}</div>
+          <div className="hint" style={{ marginTop: 10 }}>Tap a ball to correct it · Extras: {inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty}</div>
           <div className="hint" style={{ marginTop: 4 }}>Wickets: {inn.fallOfWickets.length ? inn.fallOfWickets.map((f) => `${f.batter} ${f.runs}/${f.over}`).join(", ") : "None yet"}</div>
         </div>
       </div>
@@ -226,14 +288,15 @@ export function LiveScorerPage({ matchId }: Props) {
             {[0, 1, 2, 3, 4, 5, 6].map((r) => <button key={r} className="run-btn" disabled={awaitingBowler} onClick={() => score(r)}>{r}</button>)}
           </div>
           <div className="control-grid" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket ? "none" : "auto" }}>
-            <button className="btn btn-ghost" disabled={awaitingBowler} onClick={() => score(0, { wides: 1, noBalls: 0, byes: 0, legByes: 0, penalty: 0 })}>Wide</button>
-            <button className="btn btn-ghost" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 1, byes: 0, legByes: 0, penalty: 0 })}>No-ball</button>
-            <button className="btn btn-ghost" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 1, legByes: 0, penalty: 0 })}>Bye</button>
-            <button className="btn btn-ghost" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 1, penalty: 0 })}>Leg-bye</button>
-            <button className="btn btn-ghost" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 5 })}>Penalty +5</button>
-            <button className="btn btn-danger" disabled={awaitingBowler} onClick={() => setShowWicket((v) => !v)}>Wicket</button>
-            <button className="btn btn-ghost" onClick={undo}><RotateCcw size={14} /> Undo</button>
-            <button className="btn btn-ghost" onClick={() => setShowCorrection((v) => !v)}>Correct last ball</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 1, noBalls: 0, byes: 0, legByes: 0, penalty: 0 })}>Wide</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 1, byes: 0, legByes: 0, penalty: 0 })}>No-ball</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 1, legByes: 0, penalty: 0 })}>Bye</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 1, penalty: 0 })}>Leg-bye</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 5 })}>Penalty +5</button>
+            <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => { setDismissal("retired hurt"); setNewBatter(""); setShowWicket(true); }}>Retire hurt</button>
+            <button className="btn btn-danger big-action" disabled={awaitingBowler} onClick={() => { setDismissal("bowled"); setNewBatter(""); setShowWicket(true); }}>Wicket</button>
+            <button className="btn btn-ghost big-action" disabled={!effectiveBall || match.status !== "live" || !!state.result} onClick={undo}><RotateCcw size={16} /> Undo last ball</button>
+            <button className="btn btn-ghost big-action" disabled={!canCorrect} onClick={() => openCorrection()}>Correct ball</button>
           </div>
 
           <div className="inline-panel">
@@ -281,10 +344,42 @@ export function LiveScorerPage({ matchId }: Props) {
             </div>
           </div>
 
+          {inn.batters.some((b) => b.retiredHurt && !b.out) && <div className="inline-panel">
+            <div className="card-title">Retired hurt — resume a batter</div>
+            <p className="hint">A retired batter may return later. This is recorded in the audit trail and does not count as a wicket.</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <select className="select" style={{ maxWidth: 220 }} value={resumeBatter} onChange={(e) => setResumeBatter(e.target.value)}>
+                <option value="">Choose batter…</option>
+                {inn.batters.filter((b) => b.retiredHurt && !b.out).map((b) => <option key={b.name}>{b.name}</option>)}
+              </select>
+              <button className="btn btn-ghost btn-sm" disabled={!resumeBatter} onClick={() => {
+                store.appendEvent(match.id, { kind: "BATTER_RESUME", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2, batter: resumeBatter, at: new Date().toISOString() });
+                setResumeBatter("");
+              }}>Resume batter</button>
+            </div>
+          </div>}
+
           {showCorrection && (
             <div className="inline-panel">
-              <div className="field"><label>New runs for last delivery</label><select className="select" value={correctionRuns} onChange={(e) => setCorrectionRuns(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map((r) => <option key={r}>{r}</option>)}</select></div>
-              <button className="btn btn-primary" onClick={correct}>Save correction (audited)</button>
+              <div className="card-title">Correct delivery {correctionSeq ? `#${correctionSeq}` : ""}</div>
+              <p className="hint">Changes are appended as a correction event — the original ball stays in the audit trail.</p>
+              <div className="form-grid">
+                <div className="field"><label>Runs off bat</label><select className="select" value={correctionRuns} onChange={(e) => setCorrectionRuns(Number(e.target.value))}>{[0, 1, 2, 3, 4, 5, 6].map((r) => <option key={r}>{r}</option>)}</select></div>
+                <div className="field"><label>Dismissal</label><select className="select" value={correctionWicket} onChange={(e) => setCorrectionWicket(e.target.value as DismissalType | "")}>
+                  <option value="">None</option>
+                  {DISMISSALS.map((d) => <option key={d}>{d}</option>)}
+                </select></div>
+                {(["wides", "noBalls", "byes", "legByes"] as const).map((key) => <div className="field" key={key}>
+                  <label>{key === "noBalls" ? "No-balls" : key.charAt(0).toUpperCase() + key.slice(1)}</label>
+                  <select className="select" value={correctionExtras[key]} onChange={(e) => setCorrectionExtras((c) => ({ ...c, [key]: Number(e.target.value) }))}>
+                    {[0, 1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}
+                  </select>
+                </div>)}
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <button className="btn btn-primary" onClick={correct}>Save correction (audited)</button>
+                <button className="btn btn-ghost" onClick={() => setShowCorrection(false)}>Cancel</button>
+              </div>
             </div>
           )}
 
@@ -314,8 +409,9 @@ export function LiveScorerPage({ matchId }: Props) {
 
       {showWicket && <div className="modal-backdrop">
         <div className="modal-panel wicket-modal" role="dialog" aria-modal="true">
-          <div className="card-head"><h3 className="card-title">Wicket — {inn.striker} out</h3><span className="badge" style={{ background: "var(--live)", color: "#fff" }}>WICKET</span></div>
-          <div className="field"><label>How was the wicket taken? *</label><select className="select" value={dismissal} onChange={(e) => setDismissal(e.target.value as DismissalType)}>{DISMISSALS.map((d) => <option key={d}>{d}</option>)}</select></div>
+          <div className="card-head"><h3 className="card-title">{dismissal === "retired hurt" ? "Retire hurt" : `Wicket — ${inn.striker} out`}</h3><span className="badge" style={{ background: "var(--live)", color: "#fff" }}>{dismissal === "retired hurt" ? "RETIRE" : "WICKET"}</span></div>
+          {state.freeHit && <p className="hint" style={{ color: "var(--live)" }}>Free hit: only run out, hit wicket, obstruction or timed out are valid dismissals.</p>}
+          <div className="field"><label>How was the wicket taken? *</label><select className="select" value={dismissal} onChange={(e) => setDismissal(e.target.value as DismissalType)}>{dismissalOptions.map((d) => <option key={d}>{d}</option>)}{dismissal === "retired hurt" && !dismissalOptions.includes(dismissal) && <option>{dismissal}</option>}</select></div>
           <div className="field"><label>Fielder (optional)</label><input className="input" value={fielder} onChange={(e) => setFielder(e.target.value)} placeholder="Fielder name" /></div>
           {availableBatters.length > 0 ? (
             <div className="field"><label>New batter * — scoring is blocked until selected</label>
@@ -328,8 +424,8 @@ export function LiveScorerPage({ matchId }: Props) {
           ) : (
             <p className="hint" style={{ color: "var(--live)" }}>No batters left — recording this wicket ends the innings and starts the next one. Score stays unchanged.</p>
           )}
-          <button className="btn btn-danger" disabled={availableBatters.length > 0 && !newBatter} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 }, { type: dismissal, batterName: inn.striker, fielder: fielder || undefined, newBatter: newBatter || undefined })}>
-            {availableBatters.length ? "Record wicket & continue" : "Record all out & next innings"}
+          <button className="btn btn-danger" disabled={dismissal !== "retired hurt" && availableBatters.length > 0 && !newBatter} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 }, { type: dismissal, batterName: inn.striker, fielder: fielder || undefined, newBatter: newBatter || undefined })}>
+            {dismissal === "retired hurt" ? "Record retirement & continue" : availableBatters.length ? "Record wicket & continue" : "Record all out & next innings"}
           </button>
         </div>
       </div>}

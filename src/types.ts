@@ -145,6 +145,14 @@ export interface MatchConfig {
   ballType: string;
   powerplayOvers: number;
   maxOversPerBowler: number;
+  /** Optional house rules — existing matches are unaffected. */
+  commonPlayer?: boolean;
+  lastManStanding?: boolean;
+  superOver?: boolean;
+  freeHitEnabled?: boolean;
+  wideRuns?: number;
+  noBallRuns?: number;
+  houseRules?: string;
   tossWinner: "A" | "B";
   tossDecision: "bat" | "bowl";
   openingBowler?: string;
@@ -173,6 +181,7 @@ export type MatchEvent =
   | { kind: "CORRECTION"; id: ID; seq: number; targetSeq: number; payload: DeliveryPayload; at: string }
   | { kind: "INNINGS_END"; id: ID; seq: number; innings: 1 | 2; at: string }
   | { kind: "BOWLER_CHANGE"; id: ID; seq: number; innings: 1 | 2; bowler: string; at: string }
+  | { kind: "BATTER_RESUME"; id: ID; seq: number; innings: 1 | 2; batter: string; at: string }
   | { kind: "MATCH_END"; id: ID; seq: number; at: string };
 export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; quickMatch?: boolean }
 export interface Goal { id: ID; title: string; target: number; current: number; at: string }

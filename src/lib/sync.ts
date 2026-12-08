@@ -1,38 +1,39 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { pendingSync, store } from "@/data/store";
 
 export type SyncStatus = "synced" | "syncing" | "offline";
 
+/**
+ * Real sync state: a push is attempted on every reconnect and periodically while
+ * online. Failed pushes keep the pending flag, so events are never lost — they
+ * stay in localStorage and are retried when the network returns.
+ */
 export function useSyncStatus(): SyncStatus {
-  const [status, setStatus] = useState<SyncStatus>(navigator.onLine ? "syncing" : "offline");
+  const [status, setStatus] = useState<SyncStatus>(() =>
+    !navigator.onLine ? "offline" : pendingSync() ? "syncing" : "synced");
+
+  const syncNow = useCallback(async () => {
+    if (!navigator.onLine) { setStatus("offline"); return; }
+    if (!api.token()) { setStatus(pendingSync() ? "offline" : "synced"); return; }
+    setStatus("syncing");
+    const ok = await store.pushNow();
+    setStatus(ok ? "synced" : "offline");
+  }, []);
 
   useEffect(() => {
-    let mounted = true;
-    const update = () => {
-      if (!mounted) return;
-      if (!navigator.onLine) return setStatus("offline");
-      setStatus("syncing");
-      const worker = navigator.serviceWorker.controller;
-      if (worker) {
-        worker.postMessage({ type: "SYNC_STATUS" });
-        const timer = window.setTimeout(() => { if (mounted && navigator.onLine) setStatus("synced"); }, 600);
-        return () => window.clearTimeout(timer);
-      }
-      window.setTimeout(() => { if (mounted) setStatus("synced"); }, 600);
-    };
-    const onMessage = (e: MessageEvent) => {
-      if (e.data?.type === "SYNC_STATUS_RESULT" && mounted) setStatus(navigator.onLine ? "synced" : "offline");
-    };
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    navigator.serviceWorker?.addEventListener("message", onMessage);
-    update();
+    const onOnline = () => { void syncNow(); };
+    const onOffline = () => setStatus("offline");
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    void syncNow();
+    const timer = window.setInterval(() => { if (navigator.onLine && pendingSync()) void syncNow(); }, 30_000);
     return () => {
-      mounted = false;
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-      navigator.serviceWorker?.removeEventListener("message", onMessage);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [syncNow]);
 
   return status;
 }
