@@ -5,7 +5,7 @@ import { saveAccount } from "@/lib/firebase";
 import { api } from "@/lib/api";
 import type {
   Account, Announcement, AvailabilitySlot, CurrentUser, DefaultXI, FinanceEntry, Goal, ID, Invitation,
-  JoinRequest, Match, MatchConfig, MatchEvent, MatchPerformance, Player, Poll, RunovaData, Team,
+  JoinRequest, Match, MatchConfig, MatchEvent, MatchPerformance, MatchTemplate, Player, Poll, RunovaData, Team,
   TeamDoc, TeamMember, TeamRole, Tournament, TransferLog, UserRole,
 } from "@/types";
 
@@ -16,7 +16,7 @@ const dataKey = (id: string) => `runova.data.v4:${id}`;
 
 const emptyData = (): RunovaData => ({
   players: [], performances: [], teams: [], invitations: [], joinRequests: [],
-  transfers: [], blocked: [], matches: [], tournaments: [], goals: [], finance: [],
+  transfers: [], blocked: [], matches: [], tournaments: [], goals: [], finance: [], templates: [],
 });
 
 function load(id: string): RunovaData {
@@ -68,6 +68,31 @@ const patchTeam = (id: ID, fn: (t: Team) => Team) => {
 const newMember = (playerId: ID, roles: TeamRole[] = ["Player"]): TeamMember => ({
   playerId, roles, status: "active", joinedAt: new Date().toISOString(), present: 0, total: 0,
 });
+
+/** Merge two local datasets by record id. Match events are unioned by event id. */
+function mergeDatasets(a: RunovaData, b: RunovaData): RunovaData {
+  const out = emptyData();
+  for (const key of Object.keys(out) as (keyof RunovaData)[]) {
+    const entries = [...((a as unknown as Record<string, unknown[]>)[key] ?? []), ...((b as unknown as Record<string, unknown[]>)[key] ?? [])];
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const raw of entries) {
+      const item = raw as Record<string, unknown>;
+      const id = typeof item.id === "string" ? item.id : undefined;
+      if (!id) continue;
+      const prev = byId.get(id);
+      if (!prev) { byId.set(id, item); continue; }
+      const prevEvents = Array.isArray(prev.events) ? prev.events as { id: string; seq: number }[] : null;
+      const newEvents = Array.isArray(item.events) ? item.events as { id: string; seq: number }[] : null;
+      if (prevEvents && newEvents) {
+        const merged = new Map(prevEvents.map((e) => [e.id, e]));
+        newEvents.forEach((e) => merged.set(e.id, e));
+        byId.set(id, { ...prev, ...item, events: [...merged.values()].sort((x, y) => x.seq - y.seq) });
+      } else byId.set(id, item);
+    }
+    (out as unknown as Record<string, unknown[]>)[key] = [...byId.values()];
+  }
+  return out;
+}
 
 export const store = {
   subscribe(fn: () => void) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -276,13 +301,19 @@ export const store = {
   toggleFinancePaid(id: ID) {
     data = { ...data, finance: data.finance.map((f) => (f.id === id ? { ...f, paid: !f.paid } : f)) }; persist();
   },
+  saveTemplate(name: string, config: MatchConfig): MatchTemplate {
+    const template: MatchTemplate = { id: crypto.randomUUID(), name: name.trim() || config.title, config, createdAt: new Date().toISOString() };
+    data = { ...data, templates: [...data.templates, template] }; persist(); return template;
+  },
+  deleteTemplate(id: ID) { data = { ...data, templates: data.templates.filter((t) => t.id !== id) }; persist(); },
   addMatch(config: MatchConfig, quickMatch = false): Match {
-    const match: Match = { id: crypto.randomUUID(), config, events: [], status: "live", createdAt: new Date().toISOString(), quickMatch };
+    const match: Match = { id: crypto.randomUUID(), config, events: [], status: "live", createdAt: new Date().toISOString(), createdBy: accountId === "guest" ? undefined : accountId, quickMatch };
     data = { ...data, matches: [...data.matches, match] }; persist(); return match;
   },
   appendEvent(matchId: ID, event: MatchEvent) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, events: [...m.events, event] } : m)) }; persist();
   },
+  setMatchSummary(matchId: ID, summary: string) { data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, summary } : m)) }; persist(); },
   setMatchStatus(matchId: ID, status: Match["status"]) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, status } : m)) }; persist();
   },
@@ -309,6 +340,20 @@ export const store = {
     data = { ...data, tournaments: data.tournaments.map((t) => (t.id === tournamentId && !t.teamIds.includes(teamId) ? { ...t, teamIds: [...t.teamIds, teamId] } : t)) };
     persist();
   },
+  /** Bring matches scored before sign-in into the signed-in account. */
+  claimGuestData(): boolean {
+    if (accountId === "guest") return false;
+    let guestRaw: string | null = null;
+    try { guestRaw = localStorage.getItem(dataKey("guest")) ?? localStorage.getItem(LEGACY_KEY); } catch { /* memory */ }
+    if (!guestRaw) return false;
+    try {
+      const guest = JSON.parse(guestRaw) as RunovaData;
+      data = mergeDatasets(guest, data);
+      persist();
+      try { localStorage.removeItem(dataKey("guest")); localStorage.removeItem(LEGACY_KEY); } catch { /* memory */ }
+      return true;
+    } catch { return false; }
+  },
   async pushNow(): Promise<boolean> {
     window.clearTimeout(pushTimer);
     if (!api.token()) return false;
@@ -323,7 +368,7 @@ export const store = {
     return true;
   },
   hydrate(remote: RunovaData) {
-    data = { ...emptyData(), ...remote };
+    data = mergeDatasets({ ...emptyData(), ...data }, { ...emptyData(), ...remote }) as RunovaData;
     try { localStorage.setItem(dataKey(accountId), JSON.stringify(data)); } catch { /* memory */ }
     listeners.forEach((fn) => fn());
   },
@@ -512,6 +557,7 @@ export const accountStore = {
     }
     try { localStorage.setItem(SESSION_KEY, account.id); } catch { /* in-memory */ }
     store.setAccount(account.id);
+    store.claimGuestData();
 
     // Every Firebase account needs a linked player passport so /profile shows
     // that user's real records instead of the empty state.

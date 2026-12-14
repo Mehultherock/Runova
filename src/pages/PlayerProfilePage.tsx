@@ -239,6 +239,14 @@ export function PlayerProfilePage({ playerId, initialSection }: Props) {
               <p className="hint">Under-18 accounts keep private-by-default visibility, no public contact info and guardian contact. Phone and Google linking are managed on the Account page.</p>
               <button className="btn btn-ghost btn-sm" onClick={exportCsv}>Export data (CSV)</button>
               <p className="hint" style={{ marginTop: 10 }}><ShieldCheck size={12} style={{ verticalAlign: -2 }} /> Blocked users and report profile are available in Community moderation.</p>
+              <div className="card card-pad" style={{ marginTop: 12 }}>
+                <div className="card-title">Identity verification</div>
+                <p className="hint">A verified badge needs a phone number from your signed-in account and a profile photo. Both are checked from real account data — no fake badges.</p>
+                {player.verified ? <span className="badge badge-lime" style={{ marginTop: 8 }}><BadgeCheck size={12} /> Verified {player.verifiedVia ? `· ${player.verifiedVia}` : ""}</span> : <button className="btn btn-primary btn-sm" style={{ marginTop: 8 }} disabled={!viewer?.phone || !player.photoDataUrl || player.signUpNo !== viewer?.signUpNo} onClick={() => update({ verified: true, verifiedAt: new Date().toISOString(), verifiedVia: "phone+photo" })}>Verify with phone + photo</button>}
+                {!viewer?.phone && <p className="hint" style={{ marginTop: 6 }}>Sign in with phone OTP on the Account page first.</p>}
+                {viewer?.phone && !player.photoDataUrl && <p className="hint" style={{ marginTop: 6 }}>Add a profile photo in the left column first.</p>}
+                {player.verifiedAt && <p className="hint num" style={{ marginTop: 6 }}>Verified {new Date(player.verifiedAt).toLocaleDateString()}</p>}
+              </div>
             </div>
           </div>}
 

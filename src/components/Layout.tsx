@@ -106,6 +106,7 @@ export function Layout({ path, children }: Props) {
       </nav>
 
       <main className="main" tabIndex={-1}>
+        {!userStore.get() && <div className="guest-banner"><span>Scoring as guest — matches stay on this device until you sign in.</span><button className="btn btn-ghost btn-sm" onClick={() => navigate("/auth")}>Sign in to save to profile</button></div>}
         {path === "/" ? <div className="home-bleed">{children}</div> : <div className="container">{children}</div>}
       </main>
 

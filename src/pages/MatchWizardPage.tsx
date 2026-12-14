@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Play } from "lucide-react";
 import { CoinToss3D } from "@/components/CoinToss3D";
 import { PlayerLookup } from "@/components/PlayerLookup";
 import { store, useRunovaData } from "@/data/store";
-import { allocateOvers, FORMATS } from "@/domain/matchRules";
+import { allocateOvers, FORMATS, GULLY_PRESETS } from "@/domain/matchRules";
 import { navigate } from "@/router";
 import type { MatchConfig, SquadPlayer } from "@/types";
 
@@ -48,6 +48,23 @@ export function MatchWizardPage() {
   const [noBallRuns, setNoBallRuns] = useState(1);
   const [powerplayOverride, setPowerplayOverride] = useState(0);
   const [houseNotes, setHouseNotes] = useState("");
+  const [presetId, setPresetId] = useState("");
+  const [venueKind, setVenueKind] = useState("");
+  const [templateName, setTemplateName] = useState("");
+  const applyPreset = (id: string) => {
+    setPresetId(id);
+    const p = GULLY_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    setBallType(p.ballType);
+    setVenueKind(p.venueKind);
+    setCommonPlayer(p.commonPlayer);
+    setLastManStanding(p.lastManStanding);
+    setSuperOver(p.superOver);
+    setFreeHitEnabled(p.freeHitEnabled);
+    setWideRuns(p.wideRuns);
+    setNoBallRuns(p.noBallRuns);
+    setPowerplayOverride(p.powerplayOvers);
+  };
 
   const teamA = data.teams.find((t) => t.id === teamAId);
   const teamB = data.teams.find((t) => t.id === teamBId);
@@ -143,10 +160,10 @@ export function MatchWizardPage() {
     setStep(target); setError("");
   };
 
-  const start = () => {
+  const buildConfig = (): MatchConfig => {
     const tossWinner: "A" | "B" = tossResult === call ? callingTeam : callingTeam === "A" ? "B" : "A";
     const tournament = data.tournaments.find((t) => t.id === tournamentId);
-    const config: MatchConfig = {
+    return {
       title, format, date, time, venue, region,
       tournamentId: format === "Tournament" ? tournamentId : undefined,
       tournamentName: format === "Tournament" ? tournament?.name : undefined,
@@ -156,12 +173,29 @@ export function MatchWizardPage() {
       commonPlayer, lastManStanding, superOver, freeHitEnabled,
       wideRuns: Math.max(0, wideRuns), noBallRuns: Math.max(0, noBallRuns),
       houseRules: houseNotes.trim() || undefined,
+      presetId: presetId || undefined, venueKind: venueKind || undefined,
       tossWinner, tossDecision: decision,
       teamA: { teamId: teamA?.id, name: teamA?.name ?? (tempNameA.trim() || "Team A"), players: squads.A.filter((p) => p.name) },
       teamB: { teamId: teamB?.id, name: teamB?.name ?? (tempNameB.trim() || "Team B"), players: squads.B.filter((p) => p.name) },
     };
-    const match = store.addMatch(config);
+  };
+
+  const start = () => {
+    const match = store.addMatch(buildConfig());
     navigate(`/matches/${match.id}/score`);
+  };
+
+  const loadTemplate = (id: string) => {
+    const t = data.templates.find((x) => x.id === id);
+    if (!t) return;
+    const c = t.config;
+    setTitle(c.title); setFormat(c.format); setDate(c.date); setTime(c.time); setVenue(c.venue); setRegion(c.region);
+    setOvers(c.overs); setBallType(c.ballType); setCommonPlayer(!!c.commonPlayer); setLastManStanding(!!c.lastManStanding);
+    setSuperOver(!!c.superOver); setFreeHitEnabled(c.freeHitEnabled !== false); setWideRuns(c.wideRuns ?? 1); setNoBallRuns(c.noBallRuns ?? 1);
+    setPowerplayOverride(c.powerplayOvers ?? 0); setHouseNotes(c.houseRules ?? ""); setPresetId(c.presetId ?? ""); setVenueKind(c.venueKind ?? "");
+    setTeamAId(c.teamA.teamId ?? ""); setTeamBId(c.teamB.teamId ?? "");
+    setSquads({ A: c.teamA.players.map((p) => ({ playerId: p.playerId, name: p.name })), B: c.teamB.players.map((p) => ({ playerId: p.playerId, name: p.name })) });
+    setError("Template loaded — check teams and players before starting.");
   };
 
   const togglePlayer = (side: "A" | "B", playerId: string, name: string) => {
@@ -204,7 +238,11 @@ export function MatchWizardPage() {
             <div className="field"><label>Start time *</label><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>
             <div className="field"><label>Venue *</label><input className="input" value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="Ground or box name" /></div>
             <div className="field"><label>Region *</label><input className="input" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Broad area only" /></div>
-            <div className="field"><label>Ball type</label><select className="select" value={ballType} onChange={(e) => setBallType(e.target.value)}><option>Tennis-ball</option><option>Leather-ball</option><option>Soft-ball</option></select></div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}><label>Gully / local cricket mode</label><select className="select" value={presetId} onChange={(e) => applyPreset(e.target.value)}>
+              <option value="">Custom setup</option>
+              {GULLY_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select><span className="hint">Preset fills ball type, powerplay, common player, last man standing, free hit and extra-run rules. You can still adjust anything below.</span></div>
+            <div className="field"><label>Ball type</label><select className="select" value={ballType} onChange={(e) => setBallType(e.target.value)}><option>Tennis-ball</option><option>Rubber-ball</option><option>Leather-ball</option><option>Soft-ball</option></select></div>
             <div className="field"><label>Overs *</label><input className="input" type="number" min={1} max={450} value={overs} onChange={(e) => setOvers(Number(e.target.value))} /></div>
             <div className="field"><label>Powerplay overs (0 = auto)</label><input className="input" type="number" min={0} max={Math.max(1, overs)} value={powerplayOverride} onChange={(e) => setPowerplayOverride(Number(e.target.value))} /></div>
             <div className="field"><label>Wide counts as</label><select className="select" value={wideRuns} onChange={(e) => setWideRuns(Number(e.target.value))}>{[0, 1, 2].map((n) => <option key={n} value={n}>{n} run{n === 1 ? "" : "s"} + 1 penalty</option>)}</select></div>
@@ -220,6 +258,19 @@ export function MatchWizardPage() {
               <span className="hint">Common player: add the same player to both squads below. Retire Hurt and other ball types are available while scoring.</span>
             </div>
             <div className="field" style={{ gridColumn: "1 / -1" }}><label>Custom ground rules (optional)</label><input className="input" value={houseNotes} onChange={(e) => setHouseNotes(e.target.value)} placeholder="e.g. tennis ball, 2 runs per wide, last man bats" /></div>
+            <div className="field" style={{ gridColumn: "1 / -1" }}>
+              <label>Match templates</label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <select className="select" style={{ maxWidth: 260 }} value="" onChange={(e) => { if (e.target.value) loadTemplate(e.target.value); }}>
+                  <option value="">Load a saved setup…</option>
+                  {data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <input className="input" style={{ maxWidth: 200 }} value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="Template name" />
+                <button className="btn btn-ghost btn-sm" onClick={() => { store.saveTemplate(templateName || title, buildConfig()); setTemplateName(""); setError("Match setup saved as a template."); }}>Save setup</button>
+                {data.templates.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const t = data.templates[data.templates.length - 1]; store.deleteTemplate(t.id); }}>Delete last</button>}
+              </div>
+              <span className="hint">Saves teams, players, overs, rules and ball type — start your weekly match in seconds.</span>
+            </div>
             {format === "Tournament" && (
               <div className="field" style={{ gridColumn: "1 / -1" }}>
                 <label>Tournament *</label>

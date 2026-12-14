@@ -5,15 +5,39 @@ export interface VoiceCommand {
   label: string;
 }
 
-const strip = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, "").trim();
+/** English + Hinglish + Devanagari aliases, normalised to English tokens. */
+const HINDI_ALIASES: [RegExp, string][] = [
+  [/चार|चारों|chaar|chaa r|char\b/gi, "four"],
+  [/छक्का|chhakka|chhaka|chakka/gi, "six"],
+  [/पाँच|पांच|paanch|panch/gi, "five"],
+  [/तीन|teen\b/gi, "three"],
+  [/दो|\bdo\b/gi, "two"],
+  [/एक|\bek\b/gi, "one"],
+  [/शून्य|shoonya|zero/gi, "zero"],
+  [/विकेट|viket|vicket|wicket/gi, "wicket"],
+  [/वाइड|वाइड\b|vaid|vyad/gi, "wide"],
+  [/नो.?बॉल|no.?bal|noobal/gi, "no ball"],
+  [/बाउंड्री|boundary/gi, "four"],
+  [/कैच|kaught|caught/gi, "caught"],
+  [/रन.?आउट|run out|ran out/gi, "run out"],
+  [/बाउल्ड|bowled|boult/gi, "bowled"],
+  [/बाई|bye/gi, "bye"],
+  [/लेग.?बाई|leg bye|legbye/gi, "leg bye"],
+];
 
-/** Small deterministic command grammar. Always confirm before writing to the match record. */
+const normalise = (s: string) => {
+  let t = String(s ?? "").toLowerCase();
+  for (const [pattern, replacement] of HINDI_ALIASES) t = t.replace(pattern, replacement);
+  return t.replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+};
+
+/** Deterministic command grammar. Always confirm before writing to the match record. */
 export function parseVoiceCommand(transcript: string): VoiceCommand | null {
-  const t = strip(transcript);
+  const t = normalise(transcript);
   const extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 };
   let runs = 0;
   let wicket: VoiceCommand["wicket"];
-  const words = t.split(/\s+/);
+  const words = t.split(" ");
 
   if (/\bwide\b/.test(t)) extras.wides = 1;
   if (/no\s*ball/.test(t)) extras.noBalls = 1;
@@ -21,13 +45,13 @@ export function parseVoiceCommand(transcript: string): VoiceCommand | null {
   if (/leg\s*bye/.test(t)) { extras.legByes = 1; extras.byes = 0; }
   if (/penalty/.test(t)) extras.penalty = 5;
 
-  if (/\bwicket\b/.test(t)) {
-    if (/\bcaught\b/.test(t)) wicket = "caught";
-    else if (/\blbw\b/.test(t)) wicket = "lbw";
-    else if (/run\s*out/.test(t)) wicket = "run out";
+  if (/\b(wicket|bowled|caught|lbw|run out)\b/.test(t)) {
+    if (/caught/.test(t)) wicket = "caught";
+    else if (/lbw/.test(t)) wicket = "lbw";
+    else if (/run out/.test(t)) wicket = "run out";
     else wicket = "bowled";
   }
-  const numberWord: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  const numberWord: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, zero: 0 };
   for (const w of words) {
     if (/^[0-6]$/.test(w)) runs = Number(w);
     else if (numberWord[w] !== undefined) runs = numberWord[w];
@@ -41,6 +65,28 @@ export function parseVoiceCommand(transcript: string): VoiceCommand | null {
   return { runs, extras, wicket, label };
 }
 
+/** Short confirmation / error tone using Web Audio — no external audio files. */
+export function playVoiceTone(kind: "ok" | "error") {
+  try {
+    const Ctx = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = kind === "ok" ? "sine" : "square";
+    oscillator.frequency.setValueAtTime(kind === "ok" ? 880 : 220, ctx.currentTime);
+    if (kind === "ok") oscillator.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start();
+    oscillator.stop(ctx.currentTime + 0.24);
+    oscillator.onended = () => { void ctx.close(); };
+  } catch { /* audio feedback is optional */ }
+}
+
 export function listenOnce(lang = "en-IN"): Promise<string> {
   return new Promise((resolve, reject) => {
     const SpeechRecognition = (window as unknown as {
@@ -52,7 +98,7 @@ export function listenOnce(lang = "en-IN"): Promise<string> {
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     recognition.onresult = (e: any) => resolve(String(e.results[0][0].transcript ?? ""));
-    recognition.onerror = (e: any) => reject(new Error(e.error || " Voice recognition failed."));
+    recognition.onerror = (e: any) => reject(new Error(e.error || "Voice recognition failed."));
     recognition.start();
   });
 }

@@ -42,6 +42,30 @@ export const FORMATS = [
   "Pairs cricket", "Indoor cricket", "Kwik Cricket", "Last Man Stands", "ODI",
   "Test / multi-day", "Box", "Tennis-ball", "Custom",
 ];
+export interface GullyPreset {
+  id: string;
+  label: string;
+  ballType: string;
+  venueKind: string;
+  commonPlayer: boolean;
+  lastManStanding: boolean;
+  superOver: boolean;
+  freeHitEnabled: boolean;
+  wideRuns: number;
+  noBallRuns: number;
+  powerplayOvers: number;
+}
+
+/** One-tap local cricket modes. Selecting a preset fills the loose rule fields. */
+export const GULLY_PRESETS: GullyPreset[] = [
+  { id: "street-tennis", label: "Street / tennis ball", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "rubber-ball", label: "Rubber ball cricket", ballType: "Rubber-ball", venueKind: "Ground / park", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "box-indoor", label: "Box / indoor cricket", ballType: "Tennis-ball", venueKind: "Box / indoor", commonPlayer: false, lastManStanding: false, superOver: false, freeHitEnabled: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 1 },
+  { id: "last-man", label: "Last Man Standing", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: true, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "common-player", label: "Common player rule", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "leather", label: "Leather ball / standard", ballType: "Leather-ball", venueKind: "Ground", commonPlayer: false, lastManStanding: false, superOver: true, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 0 },
+];
+
 export const DISMISSALS = [
   "bowled", "caught", "caught behind", "caught & bowled", "lbw", "run out",
   "stumped", "hit wicket", "retired hurt", "retired out", "obstructing the field", "timed out",

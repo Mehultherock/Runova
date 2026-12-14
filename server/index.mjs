@@ -16,6 +16,28 @@ const checkHash = (password, stored) => {
   return actual.length === target.length && timingSafeEqual(actual, target);
 };
 const parseData = (raw) => (typeof raw === "string" ? JSON.parse(raw) : raw);
+/** Union two datasets by record id; merge match event logs by event id. */
+const mergeDatasets = (a = {}, b = {}) => {
+  const out = {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    const av = Array.isArray(a[key]) ? a[key] : [];
+    const bv = Array.isArray(b[key]) ? b[key] : [];
+    const byId = new Map();
+    for (const item of [...av, ...bv]) {
+      if (!item || typeof item.id !== "string") continue;
+      const prev = byId.get(item.id);
+      if (!prev) { byId.set(item.id, item); continue; }
+      if (Array.isArray(prev.events) && Array.isArray(item.events)) {
+        const events = new Map(prev.events.map((e) => [e.id, e]));
+        item.events.forEach((e) => events.set(e.id, e));
+        byId.set(item.id, { ...prev, ...item, events: [...events.values()].sort((x, y) => (x.seq ?? 0) - (y.seq ?? 0)) });
+      } else byId.set(item.id, item);
+    }
+    out[key] = [...byId.values()];
+  }
+  return out;
+};
 const emptyDataset = () => ({ players: [], performances: [], teams: [], invitations: [], joinRequests: [], transfers: [], blocked: [], matches: [], tournaments: [], goals: [], finance: [] });
 const accountView = (a) => ({ id: a.id, name: a.name, phone: a.phone, email: a.email, signUpNo: a.sign_up_no ?? a.signUpNo, roles: typeof a.roles === "string" ? JSON.parse(a.roles) : a.roles, under18: !!a.under18, createdAt: a.created_at ?? a.createdAt });
 
@@ -317,7 +339,9 @@ const server = http.createServer(async (req, res) => {
       const account = await authenticate(req);
       if (!account) return json(res, 401, { error: "Not signed in." });
       const b = await readBody(req);
-      const payload = b.data ?? emptyDataset();
+      const incoming = b.data ?? emptyDataset();
+      const existingRow = await one("SELECT data FROM datasets WHERE account_id = ?", [account.id]);
+      const payload = mergeDatasets(existingRow ? parseData(existingRow.data) : emptyDataset(), incoming);
       await run("INSERT INTO datasets (account_id,data,updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
         [account.id, JSON.stringify(payload), new Date().toISOString()]);
       // Keep a public, read-only copy of each match so shared live links work

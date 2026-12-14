@@ -54,7 +54,7 @@ export function TeamWorkspacePage({ teamId }: Props) {
   }, [team, user, data.players]);
   const can = (permission: "roster" | "score" | "invite" | "money" | "manage") => {
     if (!user) return true; // local single-device owner
-    if (memberRoles.includes("Owner")) return true;
+    if (memberRoles.includes("Owner") || memberRoles.includes("Admin")) return true;
     if (permission === "roster") return memberRoles.some((r) => ["Captain", "Manager", "Coach"].includes(r));
     if (permission === "invite") return memberRoles.some((r) => ["Captain", "Manager"].includes(r));
     if (permission === "score") return memberRoles.includes("Scorer") || memberRoles.includes("Captain");
@@ -128,7 +128,7 @@ export function TeamWorkspacePage({ teamId }: Props) {
         )}
 
         {tab === 1 && (
-          <div className="stack">
+          <fieldset className="stack" disabled={!can("roster")} style={{ border: 0, margin: 0, padding: 0 }}>
             <div className="card-head"><h3 className="card-title">Roster</h3><div style={{ display: "flex", gap: 8 }}><span className="badge">{members.length} players</span><button className="btn btn-primary btn-sm" onClick={() => setQuickAdd(true)}><UserPlus size={13} /> Quick add player</button></div></div>
             {!can("roster") && <p className="error-text">Your team role does not allow roster edits.</p>}
             <table>
@@ -186,16 +186,16 @@ export function TeamWorkspacePage({ teamId }: Props) {
               <div><div className="card-title">Pending invites</div>{teamInvitations.length === 0 ? <p className="hint">No pending invites.</p> : teamInvitations.map((i) => <div className="list-row" key={i.id}><div className="row-main"><div className="row-title num">{i.phoneOrCode}</div></div><button className="btn btn-ghost btn-sm" onClick={() => store.removeInvitation(i.id)}><Trash2 size={13} /></button></div>)}</div>
             </div>
             {error && <p className="error-text">{error}</p>}
-          </div>
+          </fieldset>
         )}
 
         {tab === 2 && (
-          <div className="grid-2">
+          <fieldset className="grid-2" disabled={!can("manage")} style={{ border: 0, margin: 0, padding: 0 }}>
             <div>
               <div className="card-title">Roles & permissions</div>
               <p className="hint">Owner and co-admins manage the team. Scoring / roster / invite / money permissions are checked in this workspace.</p>
               {members.filter((m) => m.member.roles.some((r) => r !== "Player")).map(({ member, player }) => <div className="list-row" key={member.playerId}><div className="row-main"><div className="row-title">{player?.name}</div><div className="row-sub">{member.roles.join(", ")}</div></div><select className="select" style={{ width: 140 }} value={member.roles[0]} onChange={(e) => store.updateMember(team.id, member.playerId, { roles: [e.target.value as TeamRole] })}>{ALL_ROLES.map((r) => <option key={r}>{r}</option>)}</select></div>)}
-              <div className="field" style={{ marginTop: 12 }}><label>Transfer ownership</label><select className="select" value="" onChange={(e) => { if (e.target.value) { store.updateTeam(team.id, { ownerId: e.target.value }); store.updateMember(team.id, e.target.value, { roles: ["Owner"] }); } }}><option value="">Choose a new owner…</option>{members.map(({ player }) => <option key={player!.id} value={player!.id}>{player!.name}</option>)}</select></div>
+              <div className="field" style={{ marginTop: 12 }}><label>Transfer ownership</label><select className="select" disabled={!memberRoles.includes("Owner")} value="" onChange={(e) => { if (e.target.value) { store.updateTeam(team.id, { ownerId: e.target.value }); store.updateMember(team.id, e.target.value, { roles: ["Owner"] }); } }}><option value="">Choose a new owner…</option>{members.map(({ player }) => <option key={player!.id} value={player!.id}>{player!.name}</option>)}</select></div>
             </div>
             <div>
               <div className="card-title">Privacy & safety</div>
@@ -206,7 +206,7 @@ export function TeamWorkspacePage({ teamId }: Props) {
               {data.blocked.length === 0 ? <p className="hint">No blocked contacts.</p> : data.blocked.map((b) => <div className="list-row" key={b.id}><div className="row-main"><div className="row-title num">{b.phoneOrCode}</div></div><button className="btn btn-ghost btn-sm" onClick={() => store.unblockContact(b.id)}>Unblock</button></div>)}
               <div style={{ display: "flex", gap: 8, marginTop: 8 }}><input className="input" style={{ width: 180 }} placeholder="Number or RNV code" id="block-input" /><button className="btn btn-ghost btn-sm" onClick={() => { const el = document.getElementById("block-input") as HTMLInputElement; if (el.value) { store.blockContact(el.value.trim()); el.value = ""; } }}>Block spam invite</button></div>
             </div>
-          </div>
+          </fieldset>
         )}
 
         {tab === 3 && (

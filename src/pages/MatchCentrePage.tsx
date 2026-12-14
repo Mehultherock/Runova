@@ -117,6 +117,12 @@ export function MatchCentrePage({ matchId }: Props) {
         </div>
       </div>
 
+      {match.summary && <div className="card card-pad" style={{ marginBottom: 18 }}>
+        <div className="card-head"><h3 className="card-title">Match summary</h3><span className="badge badge-lime">AI + grounded</span></div>
+        <p className="hint" style={{ fontSize: 13, whiteSpace: "pre-line" }}>{match.summary}</p>
+        <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => { void navigator.clipboard?.writeText(`${cfg.title}: ${match.summary}`); }}>Copy summary</button>
+      </div>}
+
       <div className="stat-tiles" style={{ marginBottom: 18 }}>
         {(["A", "B"] as const).map((side, i) => {
           const inn = state.innings[i];

@@ -1,5 +1,20 @@
 import { replayMatchEvents } from "@/domain/scoringEngine";
-import type { ID, MatchPerformance, Match, Player, Team } from "@/types";
+import type { ID, MatchPerformance, Match, Player, Team, TeamRole } from "@/types";
+
+/** Team permission checks shared by the workspace and the live scorer. */
+export function rolesForPlayer(team: Team, playerId?: string, phone?: string, players: Player[] = []): TeamRole[] {
+  if (!playerId && !phone) return [];
+  const member = team.members.find((m) => m.playerId === playerId || (phone && players.find((p) => p.id === m.playerId)?.phone === phone));
+  return member?.roles ?? [];
+}
+
+export function canScoreTeam(roles: TeamRole[]): boolean {
+  return roles.some((r) => ["Owner", "Admin", "Scorer", "Captain"].includes(r));
+}
+
+export function canManageTeam(roles: TeamRole[]): boolean {
+  return roles.some((r) => ["Owner", "Admin", "Manager", "Captain"].includes(r));
+}
 
 export function initials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 3).map((w) => w[0]?.toUpperCase() ?? "").join("");

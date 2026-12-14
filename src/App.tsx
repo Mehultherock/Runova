@@ -42,7 +42,10 @@ export default function App() {
 
   // Public scorecards, player cards and overlays are readable without an account.
   const publicRoute = pathname.startsWith("/p/match/") || pathname.startsWith("/p/player/") || pathname.startsWith("/p/tournament/") || pathname.startsWith("/overlay/");
-  if (!user && !publicRoute) {
+  // Casual scorers can start and score a match without an account. Data is saved
+  // under the local guest dataset and merged into their profile when they sign in.
+  const guestScoringRoute = pathname === "/create-match" || pathname === "/fixtures" || /^\/matches\/[^/]+\/score$/.test(pathname);
+  if (!user && !publicRoute && !guestScoringRoute) {
     return (
       <div className="auth-shell">
         <div className="auth-brand"><span className="brand-mark">R</span><span className="brand-name italic">RUNOVA</span><span className="brand-tag">Every ball. Counted right.</span></div>

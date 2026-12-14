@@ -6,7 +6,7 @@ export type TeamType = "Club" | "School" | "College" | "Corporate" | "Street/Gul
 export type TeamLevel = "Tennis-ball" | "Hard tennis" | "Leather" | "Box cricket";
 export type AgeGroup = "U-13" | "U-16" | "U-19" | "Open" | "Veterans" | "Women's" | "Mixed";
 export type TeamPrivacy = "public" | "private" | "hidden";
-export type TeamRole = "Owner" | "Captain" | "Vice-captain" | "Manager" | "Scorer" | "Coach" | "Treasurer" | "Player";
+export type TeamRole = "Owner" | "Admin" | "Captain" | "Vice-captain" | "Manager" | "Scorer" | "Coach" | "Treasurer" | "Player";
 export type PlayerStatus = "active" | "injured" | "unavailable" | "on break";
 export type SquadGroup = "Core" | "Reserve" | "A" | "B";
 
@@ -31,6 +31,8 @@ export interface Player {
   preferredPosition?: string;
   jerseyNumber?: number;
   verified?: boolean;
+  verifiedAt?: string;
+  verifiedVia?: "phone+photo";
   coverDataUrl?: string;
   photoDataUrl?: string;
   lookingForTeam?: boolean;
@@ -153,6 +155,8 @@ export interface MatchConfig {
   wideRuns?: number;
   noBallRuns?: number;
   houseRules?: string;
+  presetId?: string;
+  venueKind?: string;
   tossWinner: "A" | "B";
   tossDecision: "bat" | "bowl";
   openingBowler?: string;
@@ -184,7 +188,7 @@ export type MatchEvent =
   | { kind: "INNINGS_START"; id: ID; seq: number; innings: 1 | 2; striker: string; nonStriker: string; bowler?: string; at: string }
   | { kind: "BATTER_RESUME"; id: ID; seq: number; innings: 1 | 2; batter: string; at: string }
   | { kind: "MATCH_END"; id: ID; seq: number; at: string };
-export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; quickMatch?: boolean }
+export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; claimedBy?: ID; quickMatch?: boolean; summary?: string }
 export interface Goal { id: ID; title: string; target: number; current: number; at: string }
 export interface FinanceEntry { id: ID; type: "income" | "expense"; title: string; amount: number; paidBy: string; paid: boolean; at: string }
 
@@ -197,6 +201,7 @@ export interface Tournament {
   rulePreset?: { powerplay: number; bowlerQuota: number; wideRuns: number; noBallRuns: number; freeHit: boolean; dls: boolean };
   inviteToken?: string;
 }
+export interface MatchTemplate { id: ID; name: string; config: MatchConfig; createdAt: string }
 export interface Invitation { id: ID; teamId: ID; phoneOrCode: string; status: "pending" | "accepted" | "declined"; createdAt: string }
 
 export interface RunovaData {
@@ -211,6 +216,7 @@ export interface RunovaData {
   tournaments: Tournament[];
   goals: Goal[];
   finance: FinanceEntry[];
+  templates: MatchTemplate[];
 }
 export interface CurrentUser { id: ID; name: string; phone?: string; email?: string; signUpNo: string; roles: UserRole[]; under18?: boolean }
 export interface Account {

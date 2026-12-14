@@ -77,6 +77,7 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
         {state.target !== null && <div><span className="stat-label">Target</span><div className="stat-value num">{state.target}</div></div>}
         {(() => { const t = targetInfo(state, cfg); return t.target !== null ? <div><span className="stat-label">Need {t.runsNeeded} off {t.ballsLeft}</span><div className="stat-value num">RRR {t.rrr}</div></div> : null; })()}
       </div>
+      {match.summary && <div className="inline-panel" style={{ marginTop: 12 }}><div className="card-title">Match summary</div><p className="hint" style={{ whiteSpace: "pre-line" }}>{match.summary}</p></div>}
       <div className="chip-row" style={{ margin: "10px 0 18px" }}>
         <span className="badge badge-lime">{cfg.format} · {cfg.overs} overs</span>
         {power.active && <span className="badge badge-lime">Powerplay · {power.over}/{power.total}</span>}

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bell, Mic, RotateCcw, Share2, ShieldCheck, Wifi, WifiOff } from "lucide-react";
-import { listenOnce, parseVoiceCommand, type VoiceCommand } from "@/lib/voiceScoring";
+import { listenOnce, parseVoiceCommand, playVoiceTone, type VoiceCommand } from "@/lib/voiceScoring";
 import { PitchMapPicker } from "@/components/PitchMapPicker";
 import { FieldVisualizer } from "@/components/FieldVisualizer";
 import type { PitchLocation } from "@/types";
 import { BallDot, LiveBadge } from "@/components/Broadcast";
 import { enableNotifications, notify } from "@/lib/notifications";
 import { ShotWagonWheelPicker } from "@/components/ShotWagonWheelPicker";
-import { pendingSync, store, useRunovaData } from "@/data/store";
+import { pendingSync, store, useRunovaData, userStore } from "@/data/store";
+import { canScoreTeam, rolesForPlayer } from "@/domain/team";
 import { publishMatchToPassports } from "@/domain/publish";
+import { matchSummary } from "@/lib/ai";
 import { DISMISSALS } from "@/domain/matchRules";
 import { eligibleBowlers, lastEffectiveDelivery, parScore, powerplayStatus, replayMatchEvents, winProbability } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
@@ -45,6 +47,7 @@ export function LiveScorerPage({ matchId }: Props) {
   const [voiceCommand, setVoiceCommand] = useState<VoiceCommand | null>(null);
   const [voiceError, setVoiceError] = useState("");
   const [voiceText, setVoiceText] = useState("");
+  const [voiceLang, setVoiceLang] = useState("en-IN");
   const [listening, setListening] = useState(false);
   const [pitch, setPitch] = useState<PitchLocation | null>(null);
   const [awaitingBowler, setAwaitingBowler] = useState(false);
@@ -81,6 +84,7 @@ export function LiveScorerPage({ matchId }: Props) {
     store.appendEvent(match.id, { kind: "MATCH_END", id: crypto.randomUUID(), seq: match.events.length + 1, at: new Date().toISOString() });
     store.setMatchStatus(match.id, "completed");
     const added = publishMatchToPassports(match, data);
+    void matchSummary(state, match.config).then((result) => store.setMatchSummary(match.id, result.text));
     notify("Match result", `${match.config.title}: ${state.result}${added ? ` · ${added} passport records published` : ""}`);
   }, [match?.id, match?.status, state?.result]);
 
@@ -112,6 +116,14 @@ export function LiveScorerPage({ matchId }: Props) {
 
   if (!match || !state) {
     return <div className="card card-pad empty"><h3>Match not found</h3><button className="btn btn-ghost" onClick={() => navigate("/")}>Home</button></div>;
+  }
+
+  const viewer = userStore.get();
+  const myPlayer = data.players.find((p) => p.signUpNo === viewer?.signUpNo);
+  const linkedTeams = data.teams.filter((t) => [match.config.teamA.teamId, match.config.teamB.teamId].includes(t.id));
+  const myRoles = linkedTeams.flatMap((t) => rolesForPlayer(t, myPlayer?.id, viewer?.phone, data.players));
+  if (viewer && myRoles.length > 0 && !canScoreTeam(myRoles)) {
+    return <div className="card card-pad empty"><h3>Scoring restricted</h3><p>Your team role ({myRoles.join(", ")}) does not allow scoring this match. Ask an Owner, Admin, Scorer or Captain.</p><button className="btn btn-ghost" onClick={() => navigate("/fixtures")}>Back to fixtures</button></div>;
   }
 
   const cfg = match.config;
@@ -316,17 +328,20 @@ export function LiveScorerPage({ matchId }: Props) {
 
           <div className="inline-panel">
             <div className="card-title">Voice scoring</div>
-            <p className="hint">Say e.g. "four", "wide", "no ball", "wicket caught". Nothing is logged until you confirm.</p>
+            <p className="hint">Say "four", "wide", "wicket bowled", "no ball two runs", or Hinglish "chaar", "viket bowled". Nothing is logged until you confirm.</p>
+            <div className="chip-row"><select className="select" style={{ maxWidth: 160 }} value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">हिंदी + English</option></select></div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <button className="btn btn-ghost btn-sm" disabled={listening} onClick={() => {
                 setListening(true); setVoiceError(""); setVoiceCommand(null);
-                void listenOnce().then((text) => {
+                void listenOnce(voiceLang).then((text) => {
                   const parsed = parseVoiceCommand(text);
                   setVoiceCommand(parsed);
+                  playVoiceTone(parsed ? "ok" : "error");
                   if (!parsed) setVoiceError(`Could not parse: "${text}"`);
-                }).catch((e: Error) => setVoiceError(e.message)).finally(() => setListening(false));
+                }).catch((e: Error) => { playVoiceTone("error"); setVoiceError(e.message); }).finally(() => setListening(false));
               }}><Mic size={14} /> {listening ? "Listening…" : "Speak"}</button>
               {voiceCommand && <><span className="badge badge-lime">{voiceCommand.label}</span><button className="btn btn-primary btn-sm" disabled={showWicket || awaitingBowler || awaitingInnings} onClick={() => {
+                playVoiceTone("ok");
                 if (voiceCommand.wicket) {
                   setDismissal(voiceCommand.wicket);
                   setNewBatter("");
@@ -340,6 +355,7 @@ export function LiveScorerPage({ matchId }: Props) {
               <button className="btn btn-ghost btn-sm" onClick={() => {
                 const parsed = parseVoiceCommand(voiceText);
                 setVoiceCommand(parsed);
+                playVoiceTone(parsed ? "ok" : "error");
                 setVoiceError(parsed ? "" : `Could not parse: "${voiceText}"`);
               }}>Parse command</button>
             </div>
