@@ -122,16 +122,6 @@ function ensureBowlers(state: InningsState, bowling: MatchTeamView) {
   state.bowler = state.bowlers[0]?.name ?? "";
 }
 
-function rotateBowler(state: InningsState, config: MatchConfig) {
-  if (state.bowlers.length < 2) return;
-  const index = state.bowlers.findIndex((b) => b.name === state.bowler);
-  const eligible = state.bowlers.filter((b) => b.balls / 6 < config.maxOversPerBowler);
-  const pool = eligible.length ? eligible : state.bowlers;
-  const current = pool.findIndex((b) => b.name === state.bowler);
-  const next = pool[(current + 1) % pool.length] ?? pool[index + 1] ?? pool[0];
-  state.bowler = next?.name ?? state.bowler;
-}
-
 function deliveryLabel(runs: number, extras: Extras, wicket?: DismissalType): string {
   if (wicket) return `W${runs > 0 ? ` + ${runs}` : ""}`;
   const bits: string[] = [];
@@ -372,7 +362,7 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       inn.batters.forEach((b) => { b.onStrike = b.name === inn.striker; });
       if (bowler && bowler.overRuns === 0 && legal) bowler.maidens += 1;
       if (bowler) bowler.overRuns = 0;
-      rotateBowler(inn, config);
+      // Bowler changes are explicit events only — no silent auto-rotation.
     }
 
     // Automatic innings / match completion from the recorded ball itself.
@@ -453,15 +443,16 @@ export function lastEffectiveDelivery(events: MatchEvent[]): (MatchEvent & { kin
   return null;
 }
 
-export function eligibleBowlers(state: MatchState, config: MatchConfig): string[] {
+export function eligibleBowlers(state: MatchState, config: MatchConfig, allowCurrent = false): string[] {
   const inn = state.innings[state.activeInnings - 1];
-  const eligible = inn.bowlers
-    .filter((b) => b.balls / 6 < config.maxOversPerBowler)
-    .map((b) => b.name);
-  // A bowler cannot bowl two overs in a row. The current bowler (the one who
-  // just completed the over) is excluded whenever another option exists.
-  const rotated = eligible.filter((name) => name !== inn.bowler);
-  return rotated.length ? rotated : eligible;
+  const withinQuota = inn.bowlers.filter((b) => b.balls / 6 < config.maxOversPerBowler).map((b) => b.name);
+  // If everyone has used their quota, allow anyone so the match cannot stall.
+  const base = withinQuota.length ? withinQuota : inn.bowlers.map((b) => b.name);
+  // A bowler cannot bowl two overs in a row — except at innings start / explicit
+  // mid-over changes, where the current bowler must remain a valid choice.
+  if (allowCurrent) return base;
+  const rotated = base.filter((name) => name !== inn.bowler);
+  return rotated.length ? rotated : base;
 }
 
 export function winProbability(state: MatchState, config: MatchConfig): number {

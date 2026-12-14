@@ -185,6 +185,13 @@ export function MatchWizardPage() {
     navigate(`/matches/${match.id}/score`);
   };
 
+  const startFromTemplate = (id: string) => {
+    const t = data.templates.find((x) => x.id === id);
+    if (!t) return;
+    const match = store.addMatch({ ...t.config, date: t.config.date || date, time: t.config.time || time });
+    navigate(`/matches/${match.id}/score`);
+  };
+
   const loadTemplate = (id: string) => {
     const t = data.templates.find((x) => x.id === id);
     if (!t) return;
@@ -269,7 +276,13 @@ export function MatchWizardPage() {
                 <button className="btn btn-ghost btn-sm" onClick={() => { store.saveTemplate(templateName || title, buildConfig()); setTemplateName(""); setError("Match setup saved as a template."); }}>Save setup</button>
                 {data.templates.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const t = data.templates[data.templates.length - 1]; store.deleteTemplate(t.id); }}>Delete last</button>}
               </div>
-              <span className="hint">Saves teams, players, overs, rules and ball type — start your weekly match in seconds.</span>
+              <span className="hint">Saves teams, players, overs, rules, gully preset and ball type — start your weekly match in seconds.</span>
+              {data.templates.length > 0 && <div className="chip-row" style={{ marginTop: 8 }}>
+                {data.templates.map((t) => <span key={t.id} className="chip" style={{ gap: 6 }}>
+                  {t.name}
+                  <button className="btn btn-primary btn-sm" style={{ padding: "2px 7px" }} onClick={() => startFromTemplate(t.id)}>Start</button>
+                </span>)}
+              </div>}
             </div>
             {format === "Tournament" && (
               <div className="field" style={{ gridColumn: "1 / -1" }}>

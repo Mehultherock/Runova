@@ -32,7 +32,7 @@ export interface Player {
   jerseyNumber?: number;
   verified?: boolean;
   verifiedAt?: string;
-  verifiedVia?: "phone+photo";
+  verifiedVia?: "phone" | "phone+photo";
   coverDataUrl?: string;
   photoDataUrl?: string;
   lookingForTeam?: boolean;

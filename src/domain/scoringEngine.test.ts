@@ -218,6 +218,15 @@ test("Last Man Standing ends at all batters out; Super Over flag marks a tie", (
   assert.equal(tie.result, "Match tied — Super Over required");
 });
 
+test("bowler changes are explicit, and the first bowler is selectable at innings start", () => {
+  const events: MatchEvent[] = [];
+  for (let i = 0; i < 6; i++) events.push(delivery(i + 1, 0));
+  const state = replayMatchEvents(config, events);
+  assert.equal(state.innings[0].bowler, "B1", "engine must not silently rotate the bowler");
+  assert.ok(eligibleBowlers(state, config, true).includes("B1"), "current bowler selectable when explicitly allowed");
+  assert.equal(eligibleBowlers(state, config).includes("B1"), false, "previous bowler excluded at over change");
+});
+
 test("a bowler cannot be selected for two consecutive overs", () => {
   const events: MatchEvent[] = [];
   for (let i = 0; i < 6; i++) events.push(delivery(i + 1, 0));

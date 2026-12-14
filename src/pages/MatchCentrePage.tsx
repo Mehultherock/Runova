@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Download, FileText, Image as ImageIcon, Share2, Sparkles, Tv, UserRoundCheck } from "lucide-react";
 import { CoinToss3D } from "@/components/CoinToss3D";
 import { ShareCardModal } from "@/components/ShareCardModal";
-import { motmCard, scorecardCard } from "@/lib/shareCards";
+import { motmCard, scorecardCard, whatsappShareUrl } from "@/lib/shareCards";
 import { matchHighlights } from "@/domain/insights";
 import { matchAwards } from "@/domain/matchAwards";
 import { publishMatchToPassports } from "@/domain/publish";
@@ -117,10 +117,29 @@ export function MatchCentrePage({ matchId }: Props) {
         </div>
       </div>
 
+      {!match.createdBy && <div className="card card-pad" style={{ marginBottom: 18 }}>
+        <div className="card-head"><h3 className="card-title">Guest match</h3><span className="badge">Not claimed</span></div>
+        <p className="hint">This match was scored without an account. {userStore.get() ? "Claim it to save it to your profile and publish performances." : "Sign in and it will be claimed and merged automatically — nothing is lost."}</p>
+        <button className="btn btn-primary btn-sm" style={{ marginTop: 8 }} onClick={() => {
+          const viewer = userStore.get();
+          if (viewer) { store.claimMatch(match.id, viewer.id); }
+          else navigate("/auth");
+        }}>{userStore.get() ? "Claim this match" : "Sign in to claim"}</button>
+      </div>}
+
       {match.summary && <div className="card card-pad" style={{ marginBottom: 18 }}>
         <div className="card-head"><h3 className="card-title">Match summary</h3><span className="badge badge-lime">AI + grounded</span></div>
         <p className="hint" style={{ fontSize: 13, whiteSpace: "pre-line" }}>{match.summary}</p>
-        <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => { void navigator.clipboard?.writeText(`${cfg.title}: ${match.summary}`); }}>Copy summary</button>
+        <div className="chip-row" style={{ marginTop: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(`${cfg.title}: ${match.summary}`); }}>Copy summary</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => window.open(whatsappShareUrl(`${cfg.title}: ${match.summary}`), "_blank", "noopener")}>WhatsApp</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => {
+            const payload = { title: cfg.title, text: `${cfg.title}: ${match.summary}` };
+            const shareFn = (navigator as unknown as { share?: (d: ShareData) => Promise<void> }).share;
+            if (shareFn) void shareFn(payload);
+            else void navigator.clipboard?.writeText(payload.text);
+          }}>Share / Instagram</button>
+        </div>
       </div>}
 
       <div className="stat-tiles" style={{ marginBottom: 18 }}>

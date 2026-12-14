@@ -63,6 +63,7 @@ export function MorePage() {
             <span className="badge badge-lime">RUNOVA</span>
             <span className="more-role">{user?.roles.join(", ") || "Player"}</span>
             <div className="more-sub num">{account?.createdAt ? `Member since ${new Date(account.createdAt).toLocaleDateString()}` : "Local account"}</div>
+            <div className="more-sub">Core scoring, live link, scorecard, basic stats and gully modes are free — no ads.</div>
           </div>
           <button className="btn btn-sm more-privileges" onClick={() => navigate("/settings")}>Privileges</button>
         </div>

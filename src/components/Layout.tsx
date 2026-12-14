@@ -5,7 +5,7 @@ import { MoreVertical, LogOut, Settings2, UserRound } from "lucide-react";
 import { navigate } from "@/router";
 import { userStore, useRunovaData } from "@/data/store";
 import { signOutFirebase } from "@/lib/firebase";
-import { accountStore } from "@/data/store";
+import { accountStore, store } from "@/data/store";
 
 const links = [
   { label: "Home", path: "/" },
@@ -81,9 +81,10 @@ export function Layout({ path, children }: Props) {
         </nav>
 
         <div className="topbar-spacer" />
-        <span className={`sync-chip ${sync}`} title="Local-first scoring status">
+        <button className={`sync-chip ${sync}`} title="Tap to sync now — works offline, retries when connected"
+          onClick={() => { void store.pushNow().then((ok) => { if (ok) return store.pullNow(); return false; }); }}>
           {sync === "synced" ? <><Cloud size={13} /> Synced</> : sync === "syncing" ? <><RefreshCw size={13} /> Syncing…</> : <><CloudOff size={13} /> Offline Mode</>}
-        </span>
+        </button>
         <AccountMenu />
         <button className="btn btn-primary top-create" onClick={() => navigate("/create-match")}>
           <Zap size={15} /> Create match

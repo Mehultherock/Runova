@@ -18,6 +18,9 @@ export function useSyncStatus(): SyncStatus {
     if (!api.token()) { setStatus(pendingSync() ? "offline" : "synced"); return; }
     setStatus("syncing");
     const ok = await store.pushNow();
+    // Pull the server-merged dataset back so edits made on another device
+    // appear here too. The local merge unions records and match events by id.
+    if (ok) await store.pullNow();
     setStatus(ok ? "synced" : "offline");
   }, []);
 

@@ -41,6 +41,7 @@ export function LiveScorerPage({ matchId }: Props) {
   const [openingStriker, setOpeningStriker] = useState("");
   const [openingNonStriker, setOpeningNonStriker] = useState("");
   const [openingBowler, setOpeningBowler] = useState("");
+  const [editLineup, setEditLineup] = useState(false);
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [nextBowler, setNextBowler] = useState("");
@@ -76,7 +77,7 @@ export function LiveScorerPage({ matchId }: Props) {
     setAwaitingInnings(true);
     setOpeningStriker(inn.striker || inn.batters[0]?.name || "");
     setOpeningNonStriker(inn.nonStriker || inn.batters[1]?.name || "");
-    setOpeningBowler(inn.bowler || eligibleBowlers(state, match.config)[0] || "");
+    setOpeningBowler(inn.bowler || eligibleBowlers(state, match.config, true)[0] || "");
   }, [state?.activeInnings, match?.id]);
 
   useEffect(() => {
@@ -219,13 +220,41 @@ export function LiveScorerPage({ matchId }: Props) {
     navigate(`/matches/${created.id}/score`);
   };
 
+  const captureVoice = () => {
+    setListening(true); setVoiceError(""); setVoiceCommand(null);
+    void listenOnce(voiceLang).then((text) => {
+      setVoiceText(text);
+      const parsed = parseVoiceCommand(text);
+      setVoiceCommand(parsed);
+      playVoiceTone(parsed ? "ok" : "error");
+      if (!parsed) setVoiceError(`Heard "${text}" — say a run (four), an extra (wide), or a wicket (wicket bowled).`);
+    }).catch((e: Error) => { playVoiceTone("error"); setVoiceError(e.message); }).finally(() => setListening(false));
+  };
+
+  const openLineupEditor = () => {
+    setOpeningStriker(inn.striker || inn.batters[0]?.name || "");
+    setOpeningNonStriker(inn.nonStriker || inn.batters[1]?.name || "");
+    setOpeningBowler(inn.bowler || eligibleBowlers(state, cfg, true)[0] || "");
+    setEditLineup(true);
+  };
+
+  const confirmVoice = () => {
+    if (!voiceCommand) return;
+    playVoiceTone("ok");
+    if (voiceCommand.wicket) {
+      setDismissal(voiceCommand.wicket); setNewBatter(""); setShowWicket(true);
+    } else score(voiceCommand.runs, voiceCommand.extras);
+    setVoiceCommand(null);
+  };
+
   const availableBatters = inn.batters.filter((b) => !b.out && b.name !== inn.striker && b.name !== inn.nonStriker);
   const allOutIndex = state.innings.findIndex((i) => i.batters.length > 0 && i.wickets >= Math.max(1, i.batters.length - 1));
   const allOut = allOutIndex >= 0;
   const striker = inn.batters.find((b) => b.name === inn.striker);
   const nonStriker = inn.batters.find((b) => b.name === inn.nonStriker);
   const bowler = inn.bowlers.find((b) => b.name === inn.bowler);
-  const bowlerOptions = eligibleBowlers(state, cfg);
+  const bowlerOptions = eligibleBowlers(state, cfg, true);
+  const overBowlerOptions = eligibleBowlers(state, cfg);
   const overJustCompleted = awaitingBowler && !!lastDelivery && lastDelivery.kind === "DELIVERY" && inn.legalBalls > 0 && inn.legalBalls % 6 === 0;
   const changeBowler = () => {
     if (!nextBowler) return;
@@ -308,9 +337,50 @@ export function LiveScorerPage({ matchId }: Props) {
         </div>
       </div>
 
+      <div className="card card-pad" style={{ marginTop: 18 }}>
+        <div className="card-head"><h3 className="card-title">Batting & bowling lineup</h3>
+          <button className="btn btn-ghost btn-sm" disabled={inn.legalBalls > 0 || match.status !== "live"} onClick={openLineupEditor}>Edit opening lineup</button>
+        </div>
+        <p className="hint">Opening pair and bowler can be edited before the first ball. After that, use the wicket and over-complete prompts — every change is recorded.</p>
+        <div className="grid-2" style={{ marginTop: 12 }}>
+          <div>
+            <div className="stat-label">Batting order · {battingName}</div>
+            <div className="lineup-list">{inn.batters.map((b) => <div key={b.name} className={`lineup-row ${b.out ? "out" : ""}`}>
+              <span className="num">{b.order}</span><span className="row-main">{b.name}</span>
+              {b.name === inn.striker && <span className="badge badge-lime">Striker</span>}
+              {b.name === inn.nonStriker && <span className="badge">Non-striker</span>}
+              {b.retiredHurt && <span className="badge">Retired hurt</span>}
+              {b.out && <span className="badge">Out · {b.dismissal}</span>}
+              <span className="hint num">{b.runs} ({b.balls})</span>
+            </div>)}</div>
+          </div>
+          <div>
+            <div className="stat-label">Bowling lineup · {bowlingName}</div>
+            <div className="lineup-list">{inn.bowlers.length === 0 ? <span className="hint">No bowler selected yet.</span> : inn.bowlers.map((b) => <div key={b.name} className={`lineup-row ${b.name === inn.bowler ? "current" : ""}`}>
+              <span className="hint num">{Math.floor(b.balls / 6)}.{b.balls % 6}</span><span className="row-main">{b.name}</span>
+              {b.name === inn.bowler && <span className="badge badge-lime">Bowling</span>}
+              <span className="hint num">{b.runs} runs · {b.wickets} wkt · {Math.floor(b.balls / 6)}/{cfg.maxOversPerBowler} ov</span>
+              <button className="btn btn-ghost btn-sm" disabled={match.status !== "live"} onClick={() => {
+                store.appendEvent(match.id, { kind: "BOWLER_CHANGE", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2, bowler: b.name, at: new Date().toISOString() });
+                setAwaitingBowler(false); setNextBowler("");
+              }}>Set</button>
+            </div>)}</div>
+          </div>
+        </div>
+      </div>
+
       <div className="grid-2" style={{ marginTop: 18, alignItems: "start" }}>
         <div className="card card-pad">
           <div className="card-head"><h3 className="card-title">Scoring controls</h3><span className="hint">Keys 0–6 work on desktop</span></div>
+          <div className="voice-quick">
+            <button className={`mic-fab ${listening ? "listening" : ""}`} disabled={listening || locked || awaitingBowler || awaitingInnings || showWicket || match.status !== "live"} onClick={captureVoice} title="Hold phone near the ground, then tap and speak"><Mic size={28} /></button>
+            <div style={{ flex: 1 }}>
+              <div className="card-title">{listening ? "Listening…" : "Tap to call the ball"}</div>
+              <p className="hint">{voiceText ? `Heard: "${voiceText}"` : "Say: four, wide, no ball two runs, wicket bowled, chaar, vicket."}</p>
+              {voiceCommand && <button className="btn btn-primary btn-sm" style={{ marginTop: 6 }} onClick={confirmVoice}>Confirm {voiceCommand.label}</button>}
+              {voiceError && <p className="error-text" style={{ marginTop: 6 }}>{voiceError}</p>}
+            </div>
+          </div>
           <div className="run-pad" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket || awaitingInnings ? "none" : "auto" }}>
             {[0, 1, 2, 3, 4, 5, 6].map((r) => <button key={r} className="run-btn" disabled={awaitingBowler} onClick={() => score(r)}>{r}</button>)}
           </div>
@@ -331,24 +401,8 @@ export function LiveScorerPage({ matchId }: Props) {
             <p className="hint">Say "four", "wide", "wicket bowled", "no ball two runs", or Hinglish "chaar", "viket bowled". Nothing is logged until you confirm.</p>
             <div className="chip-row"><select className="select" style={{ maxWidth: 160 }} value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)}><option value="en-IN">English</option><option value="hi-IN">हिंदी + English</option></select></div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <button className="btn btn-ghost btn-sm" disabled={listening} onClick={() => {
-                setListening(true); setVoiceError(""); setVoiceCommand(null);
-                void listenOnce(voiceLang).then((text) => {
-                  const parsed = parseVoiceCommand(text);
-                  setVoiceCommand(parsed);
-                  playVoiceTone(parsed ? "ok" : "error");
-                  if (!parsed) setVoiceError(`Could not parse: "${text}"`);
-                }).catch((e: Error) => { playVoiceTone("error"); setVoiceError(e.message); }).finally(() => setListening(false));
-              }}><Mic size={14} /> {listening ? "Listening…" : "Speak"}</button>
-              {voiceCommand && <><span className="badge badge-lime">{voiceCommand.label}</span><button className="btn btn-primary btn-sm" disabled={showWicket || awaitingBowler || awaitingInnings} onClick={() => {
-                playVoiceTone("ok");
-                if (voiceCommand.wicket) {
-                  setDismissal(voiceCommand.wicket);
-                  setNewBatter("");
-                  setShowWicket(true);
-                } else score(voiceCommand.runs, voiceCommand.extras);
-                setVoiceCommand(null);
-              }}>Confirm</button></>}
+              <button className="btn btn-ghost btn-sm" disabled={listening} onClick={captureVoice}><Mic size={14} /> {listening ? "Listening…" : "Speak"}</button>
+              {voiceCommand && <><span className="badge badge-lime">{voiceCommand.label}</span><button className="btn btn-primary btn-sm" disabled={showWicket || awaitingBowler || awaitingInnings} onClick={confirmVoice}>Confirm</button></>}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
               <input className="input" style={{ maxWidth: 260 }} value={voiceText} onChange={(e) => setVoiceText(e.target.value)} placeholder="Or type: four, wide, wicket caught" />
@@ -438,7 +492,7 @@ export function LiveScorerPage({ matchId }: Props) {
         </div>
       </div>
 
-      {awaitingInnings && state && <div className="modal-backdrop">
+      {(awaitingInnings || editLineup) && state && <div className="modal-backdrop">
         <div className="modal-panel" role="dialog" aria-modal="true">
           <div className="card-head"><h3 className="card-title">Innings {state.activeInnings} — set the opening lineup</h3><span className="badge badge-lime">START</span></div>
           <p className="hint">Choose the opening batters and bowler before scoring. This is recorded in the match audit trail; scoring stays locked until confirmed.</p>
@@ -453,7 +507,7 @@ export function LiveScorerPage({ matchId }: Props) {
             </select></div>
             <div className="field"><label>Opening bowler *</label><select className="select" value={openingBowler} onChange={(e) => setOpeningBowler(e.target.value)}>
               <option value="">Choose…</option>
-              {eligibleBowlers(state, cfg).map((name) => <option key={name}>{name}</option>)}
+              {eligibleBowlers(state, cfg, true).map((name) => <option key={name}>{name}</option>)}
             </select></div>
           </div>
           <button className="btn btn-primary" disabled={!openingStriker || !openingNonStriker || !openingBowler || openingStriker === openingNonStriker} onClick={() => {
@@ -461,8 +515,9 @@ export function LiveScorerPage({ matchId }: Props) {
               kind: "INNINGS_START", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2,
               striker: openingStriker, nonStriker: openingNonStriker, bowler: openingBowler, at: new Date().toISOString(),
             });
-            setAwaitingInnings(false);
-          }}>Confirm lineup & start scoring</button>
+            setAwaitingInnings(false); setEditLineup(false);
+          }}>{editLineup ? "Save lineup" : "Confirm lineup & start scoring"}</button>
+          {editLineup && <button className="btn btn-ghost" style={{ marginLeft: 8 }} onClick={() => setEditLineup(false)}>Cancel</button>}
         </div>
       </div>}
 
@@ -499,7 +554,7 @@ export function LiveScorerPage({ matchId }: Props) {
             <div className="field"><label>Next bowler — {bowlingName} *</label>
               <select className="select" autoFocus value={nextBowler} onChange={(e) => setNextBowler(e.target.value)}>
                 <option value="">Select bowler…</option>
-                {bowlerOptions.map((name) => {
+                {overBowlerOptions.map((name) => {
                   const b = inn.bowlers.find((x) => x.name === name);
                   return <option key={name}>{name} — {b ? `${Math.floor(b.balls / 6)}.${b.balls % 6} ov, ${b.wickets} wkt` : ""}</option>;
                 })}

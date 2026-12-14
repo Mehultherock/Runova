@@ -20,6 +20,7 @@ export function AnalyticsPage() {
   const [section, setSection] = useState(0);
   const [scope, setScope] = useState<"all" | "city" | "state" | "country">("all");
   const [metric, setMetric] = useState<"runs" | "wickets">("runs");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const sa = useMemo(() => data.matches.find((m) => m.id === a), [data.matches, a]);
   const sb = useMemo(() => data.matches.find((m) => m.id === b), [data.matches, b]);
@@ -30,13 +31,14 @@ export function AnalyticsPage() {
   const viewer = userStore.get();
   const rankings = useMemo(() => {
     const rows = data.players.map((p) => ({ p, s: calculateCareerStats(p, data.performances) }));
-    const scoped = scope === "all" ? rows : rows.filter(({ p }) => {
+    const verified = verifiedOnly ? rows.filter(({ p }) => p.verified) : rows;
+    const scoped = scope === "all" ? verified : verified.filter(({ p }) => {
       const key = scope === "city" ? p.city : scope === "state" ? p.state : p.country;
       const mine = scope === "city" ? data.players.find((x) => x.signUpNo === viewer?.signUpNo)?.city : scope === "state" ? data.players.find((x) => x.signUpNo === viewer?.signUpNo)?.state : data.players.find((x) => x.signUpNo === viewer?.signUpNo)?.country;
       return !!key && !!mine && key.toLowerCase() === mine.toLowerCase();
     });
     return scoped.sort((x, y) => metric === "runs" ? y.s.batting.runs - x.s.batting.runs : y.s.bowling.wickets - x.s.bowling.wickets);
-  }, [data.players, data.performances, scope, metric, viewer?.signUpNo]);
+  }, [data.players, data.performances, scope, metric, verifiedOnly, viewer?.signUpNo]);
 
   const ask = async () => {
     if (!question.trim()) return;
@@ -95,8 +97,9 @@ export function AnalyticsPage() {
         <div className="form-grid">
           <div className="field"><label>Scope</label><select className="select" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}><option value="all">All players</option><option value="city">My city</option><option value="state">My state</option><option value="country">My country</option></select></div>
           <div className="field"><label>Rank by</label><select className="select" value={metric} onChange={(e) => setMetric(e.target.value as typeof metric)}><option value="runs">Most runs</option><option value="wickets">Most wickets</option></select></div>
+          <div className="field"><label>Trust filter</label><button className={`chip ${verifiedOnly ? "active" : ""}`} onClick={() => setVerifiedOnly((v) => !v)}>{verifiedOnly ? "✓ Verified players only" : "Show all players"}</button></div>
         </div>
-        {rankings.length === 0 ? <p className="hint">Add location fields to player profiles to build city/state/country tables.</p> : <table><thead><tr><th>#</th><th>Player</th><th>Team</th><th>Runs</th><th>Wickets</th></tr></thead><tbody>{rankings.map((r, i) => <tr key={r.p.id}><td className="num">{i + 1}</td><td>{r.p.name}</td><td>{r.p.team ?? "—"}</td><td className="num">{r.s.batting.runs}</td><td className="num">{r.s.bowling.wickets}</td></tr>)}</tbody></table>}
+        {rankings.length === 0 ? <p className="hint">Add location fields to player profiles to build city/state/country tables.</p> : <table><thead><tr><th>#</th><th>Player</th><th>Team</th><th>Runs</th><th>Wickets</th></tr></thead><tbody>{rankings.map((r, i) => <tr key={r.p.id}><td className="num">{i + 1}</td><td>{r.p.name} {r.p.verified && <span className="badge badge-lime">✓</span>}</td><td>{r.p.team ?? "—"}</td><td className="num">{r.s.batting.runs}</td><td className="num">{r.s.bowling.wickets}</td></tr>)}</tbody></table>}
         <p className="hint" style={{ marginTop: 8 }}>Local rankings only — not an official national or city ranking.</p>
         <div className="card-head" style={{ marginTop: 18 }}><h3 className="card-title">Player style tags</h3><span className="badge">k-means · k=4</span></div>
         {tags.length === 0 ? <p className="hint">Not enough recorded innings yet. Style tags need at least 8 innings across 4 players — no sample result is shown.</p> : <div className="chip-row">{tags.map((t) => <span key={t.playerId} className="chip">{data.players.find((p) => p.id === t.playerId)?.name}: {t.label} <small className="hint">({t.sample} matches)</small></span>)}</div>}

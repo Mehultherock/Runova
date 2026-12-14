@@ -313,6 +313,12 @@ export const store = {
   appendEvent(matchId: ID, event: MatchEvent) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, events: [...m.events, event] } : m)) }; persist();
   },
+  claimMatch(matchId: ID, userId: ID) {
+    data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, createdBy: m.createdBy ?? userId, claimedBy: userId } : m)) }; persist();
+  },
+  claimAllGuestMatches(userId: ID) {
+    data = { ...data, matches: data.matches.map((m) => (m.createdBy ? m : { ...m, createdBy: userId, claimedBy: userId })) }; persist();
+  },
   setMatchSummary(matchId: ID, summary: string) { data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, summary } : m)) }; persist(); },
   setMatchStatus(matchId: ID, status: Match["status"]) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, status } : m)) }; persist();
@@ -557,7 +563,8 @@ export const accountStore = {
     }
     try { localStorage.setItem(SESSION_KEY, account.id); } catch { /* in-memory */ }
     store.setAccount(account.id);
-    store.claimGuestData();
+    const claimedGuest = store.claimGuestData();
+    if (claimedGuest) store.claimAllGuestMatches(account.id);
 
     // Every Firebase account needs a linked player passport so /profile shows
     // that user's real records instead of the empty state.
