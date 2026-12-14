@@ -84,6 +84,11 @@ export async function signInWithFirebaseEmail(email: string, password: string, r
   return toCurrentUser(credential.user);
 }
 
+export async function sendPasswordReset(email: string): Promise<void> {
+  const { auth, sdk } = await initialize();
+  await sdk.sendPasswordResetEmail(auth, email.trim());
+}
+
 export async function signInWithApple(): Promise<CurrentUser> {
   const { auth, sdk } = await initialize();
   const provider = new sdk.OAuthProvider("apple.com");

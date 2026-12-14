@@ -3,19 +3,24 @@ import { ArrowLeft, Download, FileText, Image as ImageIcon, Share2, Sparkles, Tv
 import { CoinToss3D } from "@/components/CoinToss3D";
 import { ShareCardModal } from "@/components/ShareCardModal";
 import { motmCard, scorecardCard } from "@/lib/shareCards";
-import { matchHighlights, matchMvp } from "@/domain/insights";
+import { matchHighlights } from "@/domain/insights";
 import { matchAwards } from "@/domain/matchAwards";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
 import { store, useRunovaData, userStore } from "@/data/store";
 import { postStore } from "@/data/posts";
-import { replayMatchEvents } from "@/domain/scoringEngine";
+import { overSummaries, replayMatchEvents } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
 import type { MatchPerformance, MatchResult } from "@/types";
 
 interface Props { matchId: string }
 
-const TABS = ["Overview", "Scorecard", "Commentary", "Wagon Wheel", "Run Rate", "Fall of Wickets", "Partnerships", "Squad", "MVP", "Awards", "TrustScore", "Highlights", "AI Report", "AI Highlights"];
+const TABS = ["Overview", "Scorecard", "Commentary", "Wagon Wheel", "Run Rate", "Fall of Wickets", "Partnerships", "Squad", "MVP", "Awards", "TrustScore", "Highlights", "AI Report", "AI Highlights", "Over by Over"];
+const overOf = (balls: { seq: number; legal: boolean }[], seq: number) => {
+  let legal = 0;
+  for (const b of balls) { if (b.seq === seq) return `${Math.floor(legal / 6)}.${legal % 6}`; if (b.legal) legal += 1; }
+  return "—";
+};
 const rate = (runs: number, balls: number) => balls ? ((runs / balls) * 6).toFixed(2) : "0.00";
 
 export function MatchCentrePage({ matchId }: Props) {
@@ -138,7 +143,7 @@ export function MatchCentrePage({ matchId }: Props) {
               </tbody></table>
             </div>
             <div><div className="card-title">Player of the Match — impact based</div>
-              {matchMvp(state, cfg) ? <div className="card-pad" style={{ background: "rgba(199,240,0,0.1)", border: "1px solid rgba(199,240,0,0.35)", borderRadius: 12, boxShadow: "none" }}><div className="row-title">{matchMvp(state, cfg)!.name}</div><div className="hint num">{matchMvp(state, cfg)!.label} · impact {matchMvp(state, cfg)!.score.toFixed(1)}</div><div className="hint">{matchMvp(state, cfg)!.reason}</div></div> : <p className="hint">No performances recorded yet.</p>}
+              {matchAwards(state, cfg, data.matches).playerOfMatch ? (() => { const pom = matchAwards(state, cfg, data.matches).playerOfMatch!; return <div className="card-pad" style={{ background: "rgba(199,240,0,0.1)", border: "1px solid rgba(199,240,0,0.35)", borderRadius: 12, boxShadow: "none" }}><div className="row-title">{pom.name}</div><div className="hint num">{pom.title} · impact {pom.score.toFixed(1)}</div><div className="hint">{pom.detail}</div></div>; })() : <p className="hint">No performances recorded yet.</p>}
               <div className="card-title" style={{ marginTop: 16 }}>Key performances</div>
               {[...state.innings[0].batters, ...state.innings[1].batters].filter((b) => b.runs >= 20).slice(0, 5).map((b) => <div className="list-row" key={b.name}><div className="row-main"><div className="row-title">{b.name}</div><div className="row-sub">{b.runs} off {b.balls}</div></div></div>)}
               {[...state.innings[0].bowlers, ...state.innings[1].bowlers].filter((b) => b.wickets >= 2).slice(0, 5).map((b) => <div className="list-row" key={b.name}><div className="row-main"><div className="row-title">{b.name}</div><div className="row-sub">{b.wickets}/{b.runs}</div></div></div>)}
@@ -155,14 +160,14 @@ export function MatchCentrePage({ matchId }: Props) {
                   <div className="card-title">{copyright(n as 1 | 2)} — {inn.runs}/{inn.wickets} ({Math.floor(inn.legalBalls / 6)}.{inn.legalBalls % 6} ov)</div>
                   <table style={{ marginBottom: 18 }}>
                     <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th><th>Dismissal</th></tr></thead>
-                    <tbody>{inn.batters.map((b) => <tr key={b.name}><td>{b.name}</td><td className="num">{b.runs}</td><td className="num">{b.balls}</td><td className="num">{b.fours}</td><td className="num">{b.sixes}</td><td className="num">{rate(b.runs, b.balls)}</td><td>{b.out ? b.dismissal : "not out"}</td></tr>)}</tbody>
+                    <tbody>{inn.batters.map((b) => { const fielder = inn.allBalls.find((x) => x.batter === b.name && x.wicket)?.fielder; return <tr key={b.name}><td>{b.name}</td><td className="num">{b.runs}</td><td className="num">{b.balls}</td><td className="num">{b.fours}</td><td className="num">{b.sixes}</td><td className="num">{rate(b.runs, b.balls)}</td><td>{b.out ? `${b.dismissal}${fielder ? ` (${fielder})` : ""}` : b.retiredHurt ? "retired hurt" : "not out"}</td></tr>; })}</tbody>
                   </table>
                   <div className="card-title">Bowling</div>
                   <table>
-                    <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th><th>Wd</th><th>NB</th></tr></thead>
-                    <tbody>{inn.bowlers.map((b) => <tr key={b.name}><td>{b.name}</td><td className="num">{(b.balls / 6).toFixed(1)}</td><td className="num">{b.runs}</td><td className="num">{b.wickets}</td><td className="num">{rate(b.runs, b.balls)}</td><td className="num">{b.wides}</td><td className="num">{b.noBalls}</td></tr>)}</tbody>
+                    <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th><th>M</th><th>Dots</th><th>Wd</th><th>NB</th></tr></thead>
+                    <tbody>{inn.bowlers.map((b) => <tr key={b.name}><td>{b.name}</td><td className="num">{(b.balls / 6).toFixed(1)}</td><td className="num">{b.runs}</td><td className="num">{b.wickets}</td><td className="num">{rate(b.runs, b.balls)}</td><td className="num">{b.maidens}</td><td className="num">{b.dots}</td><td className="num">{b.wides}</td><td className="num">{b.noBalls}</td></tr>)}</tbody>
                   </table>
-                  <p className="hint" style={{ marginTop: 8 }}>Extras: wd {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes}, p {inn.extras.penalty}</p>
+                  <p className="hint" style={{ marginTop: 8 }}>Extras {inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty}: wd {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes}, p {inn.extras.penalty}</p>
                 </div>
               );
             })}
@@ -172,7 +177,7 @@ export function MatchCentrePage({ matchId }: Props) {
         {tab === 2 && (
           <div>{[1, 2].map((n) => <div key={n} style={{ marginBottom: 18 }}>
             <div className="card-title">{copyright(n as 1 | 2)} innings</div>
-            {state.innings[n - 1].allBalls.length === 0 ? <p className="hint">No commentary yet.</p> : state.innings[n - 1].allBalls.map((b) => <div className="list-row" key={b.seq}><span className="badge num">{b.legal ? `${Math.floor((b.seq - 1) / 6)}.${(b.seq - 1) % 6}` : "IL"}</span><div className="row-main"><div className="row-title">{b.commentary}</div><div className="row-sub">{b.label}{b.shot ? ` · ${b.shot.type}` : ""}</div></div><span className="badge num">{b.runs}</span></div>)}
+            {state.innings[n - 1].allBalls.length === 0 ? <p className="hint">No commentary yet.</p> : state.innings[n - 1].allBalls.map((b) => <div className="list-row" key={b.seq}><span className="badge num">{b.legal ? overOf(state.innings[n - 1].allBalls, b.seq) : "IL"}</span><div className="row-main"><div className="row-title">{b.commentary}</div><div className="row-sub">{b.label}{b.shot ? ` · ${b.shot.type}` : ""}</div></div><span className="badge num">{b.runs}</span></div>)}
           </div>)}</div>
         )}
 
@@ -196,6 +201,14 @@ export function MatchCentrePage({ matchId }: Props) {
         {tab === 4 && <LineChart series={runRateSeries} labels={[copyright(1), copyright(2)]} title="Run rate over innings" />}
         {tab === 5 && <div className="grid-2">{[1, 2].map((n) => <div key={n}><div className="card-title">{copyright(n as 1 | 2)}</div>{state.innings[n - 1].fallOfWickets.length === 0 ? <p className="hint">No wickets yet.</p> : state.innings[n - 1].fallOfWickets.map((f) => <div className="list-row" key={f.wicket}><span className="badge num">W{f.wicket}</span><div className="row-main"><div className="row-title">{f.batter}</div><div className="row-sub">{f.over} ov</div></div><span className="num">{f.runs}</span></div>)}</div>)}</div>}
         {tab === 6 && <div className="grid-2">{[1, 2].map((n) => <div key={n}><div className="card-title">{copyright(n as 1 | 2)} partnerships</div>{state.innings[n - 1].partnerships.length === 0 ? <p className="hint">No completed partnerships yet.</p> : state.innings[n - 1].partnerships.map((p, i) => <div className="list-row" key={i}><div className="row-main"><div className="row-title num">{p.runs} runs ({p.balls})</div><div className="row-sub">{p.batters}</div></div></div>)}<div className="list-row"><div className="row-main"><div className="row-title num">Current: {state.innings[n - 1].currentPartnership.runs} ({state.innings[n - 1].currentPartnership.balls})</div></div></div></div>)}</div>}
+        {tab === 14 && <div className="grid-2">{[1, 2].map((n) => {
+          const inn = state.innings[n - 1];
+          const rows = overSummaries(inn);
+          return <div key={n}>
+            <div className="card-title">{copyright(n as 1 | 2)} · over by over</div>
+            {rows.length === 0 ? <p className="hint">No overs bowled yet.</p> : <table style={{ marginTop: 8 }}><thead><tr><th>Over</th><th>Bowler</th><th>Runs</th><th>Wkts</th><th>Dots</th><th>4/6</th></tr></thead><tbody>{rows.map((r) => <tr key={r.over}><td className="num">{r.over}</td><td>{r.bowler}</td><td className="num">{r.runs}</td><td className="num">{r.wickets}</td><td className="num">{r.dots}</td><td className="num">{r.boundaries}</td></tr>)}</tbody></table>}
+          </div>;
+        })}</div>}
         {tab === 11 && (
           <div>
             <div className="card-title">Key moments — parsed from event history</div>

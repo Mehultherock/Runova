@@ -35,6 +35,10 @@ export function LiveScorerPage({ matchId }: Props) {
   const [correctionWicket, setCorrectionWicket] = useState<DismissalType | "">("");
   const [shareNotice, setShareNotice] = useState("");
   const [resumeBatter, setResumeBatter] = useState("");
+  const [awaitingInnings, setAwaitingInnings] = useState(false);
+  const [openingStriker, setOpeningStriker] = useState("");
+  const [openingNonStriker, setOpeningNonStriker] = useState("");
+  const [openingBowler, setOpeningBowler] = useState("");
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [nextBowler, setNextBowler] = useState("");
@@ -62,6 +66,17 @@ export function LiveScorerPage({ matchId }: Props) {
   }, [state?.freeHit]);
 
   useEffect(() => {
+    if (!match || !state || match.status !== "live") return;
+    const started = match.events.some((e) => e.kind === "INNINGS_START" && e.innings === state.activeInnings);
+    if (started) return;
+    const inn = state.innings[state.activeInnings - 1];
+    setAwaitingInnings(true);
+    setOpeningStriker(inn.striker || inn.batters[0]?.name || "");
+    setOpeningNonStriker(inn.nonStriker || inn.batters[1]?.name || "");
+    setOpeningBowler(inn.bowler || eligibleBowlers(state, match.config)[0] || "");
+  }, [state?.activeInnings, match?.id]);
+
+  useEffect(() => {
     if (!match || !state?.result || match.status === "completed") return;
     store.appendEvent(match.id, { kind: "MATCH_END", id: crypto.randomUUID(), seq: match.events.length + 1, at: new Date().toISOString() });
     store.setMatchStatus(match.id, "completed");
@@ -71,7 +86,7 @@ export function LiveScorerPage({ matchId }: Props) {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (!match || match.status !== "live" || showWicket || showCorrection || awaitingBowler || locked) return;
+      if (!match || match.status !== "live" || showWicket || showCorrection || awaitingBowler || awaitingInnings || locked) return;
       if (/^[0-6]$/.test(e.key)) { e.preventDefault(); score(Number(e.key)); }
     };
     window.addEventListener("keydown", handler);
@@ -121,7 +136,7 @@ export function LiveScorerPage({ matchId }: Props) {
   const score = (runs: number, extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 }, wicket?: { type: DismissalType; batterName: string; fielder?: string; newBatter?: string }) => {
     // The wicket modal calls score() to confirm the delivery; the scoring pad is
     // already disabled via pointerEvents while the modal is open, so no extra guard here.
-    if (match.status !== "live" || awaitingBowler || locked || state.result) return;
+    if (match.status !== "live" || awaitingBowler || awaitingInnings || locked || state.result) return;
     navigator.vibrate?.(12);
     store.appendEvent(match.id, {
       kind: "DELIVERY", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2,
@@ -284,10 +299,10 @@ export function LiveScorerPage({ matchId }: Props) {
       <div className="grid-2" style={{ marginTop: 18, alignItems: "start" }}>
         <div className="card card-pad">
           <div className="card-head"><h3 className="card-title">Scoring controls</h3><span className="hint">Keys 0–6 work on desktop</span></div>
-          <div className="run-pad" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket ? "none" : "auto" }}>
+          <div className="run-pad" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket || awaitingInnings ? "none" : "auto" }}>
             {[0, 1, 2, 3, 4, 5, 6].map((r) => <button key={r} className="run-btn" disabled={awaitingBowler} onClick={() => score(r)}>{r}</button>)}
           </div>
-          <div className="control-grid" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket ? "none" : "auto" }}>
+          <div className="control-grid" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket || awaitingInnings ? "none" : "auto" }}>
             <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 1, noBalls: 0, byes: 0, legByes: 0, penalty: 0 })}>Wide</button>
             <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 1, byes: 0, legByes: 0, penalty: 0 })}>No-ball</button>
             <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 1, legByes: 0, penalty: 0 })}>Bye</button>
@@ -311,7 +326,7 @@ export function LiveScorerPage({ matchId }: Props) {
                   if (!parsed) setVoiceError(`Could not parse: "${text}"`);
                 }).catch((e: Error) => setVoiceError(e.message)).finally(() => setListening(false));
               }}><Mic size={14} /> {listening ? "Listening…" : "Speak"}</button>
-              {voiceCommand && <><span className="badge badge-lime">{voiceCommand.label}</span><button className="btn btn-primary btn-sm" disabled={showWicket || awaitingBowler} onClick={() => {
+              {voiceCommand && <><span className="badge badge-lime">{voiceCommand.label}</span><button className="btn btn-primary btn-sm" disabled={showWicket || awaitingBowler || awaitingInnings} onClick={() => {
                 if (voiceCommand.wicket) {
                   setDismissal(voiceCommand.wicket);
                   setNewBatter("");
@@ -406,6 +421,34 @@ export function LiveScorerPage({ matchId }: Props) {
           </div>
         </div>
       </div>
+
+      {awaitingInnings && state && <div className="modal-backdrop">
+        <div className="modal-panel" role="dialog" aria-modal="true">
+          <div className="card-head"><h3 className="card-title">Innings {state.activeInnings} — set the opening lineup</h3><span className="badge badge-lime">START</span></div>
+          <p className="hint">Choose the opening batters and bowler before scoring. This is recorded in the match audit trail; scoring stays locked until confirmed.</p>
+          <div className="form-grid">
+            <div className="field"><label>Opening striker *</label><select className="select" value={openingStriker} onChange={(e) => setOpeningStriker(e.target.value)}>
+              <option value="">Choose…</option>
+              {inn.batters.filter((b) => !b.out).map((b) => <option key={b.name} disabled={b.name === openingNonStriker}>{b.name}</option>)}
+            </select></div>
+            <div className="field"><label>Non-striker *</label><select className="select" value={openingNonStriker} onChange={(e) => setOpeningNonStriker(e.target.value)}>
+              <option value="">Choose…</option>
+              {inn.batters.filter((b) => !b.out).map((b) => <option key={b.name} disabled={b.name === openingStriker}>{b.name}</option>)}
+            </select></div>
+            <div className="field"><label>Opening bowler *</label><select className="select" value={openingBowler} onChange={(e) => setOpeningBowler(e.target.value)}>
+              <option value="">Choose…</option>
+              {eligibleBowlers(state, cfg).map((name) => <option key={name}>{name}</option>)}
+            </select></div>
+          </div>
+          <button className="btn btn-primary" disabled={!openingStriker || !openingNonStriker || !openingBowler || openingStriker === openingNonStriker} onClick={() => {
+            store.appendEvent(match.id, {
+              kind: "INNINGS_START", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2,
+              striker: openingStriker, nonStriker: openingNonStriker, bowler: openingBowler, at: new Date().toISOString(),
+            });
+            setAwaitingInnings(false);
+          }}>Confirm lineup & start scoring</button>
+        </div>
+      </div>}
 
       {showWicket && <div className="modal-backdrop">
         <div className="modal-panel wicket-modal" role="dialog" aria-modal="true">

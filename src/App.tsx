@@ -14,7 +14,7 @@ import { TournamentsPage } from "@/pages/TournamentsPage";
 import { AuthPage } from "@/pages/AuthPage";
 import { TeamWorkspacePage } from "@/pages/TeamWorkspacePage";
 import { JoinTeamPage } from "@/pages/JoinTeamPage";
-import { OverlayPage, PublicPlayerPage, PublicScorecardPage } from "@/pages/PublicPages";
+import { OverlayPage, PublicPlayerPage, PublicScorecardPage, PublicTournamentPage } from "@/pages/PublicPages";
 import { ReportPage } from "@/pages/ReportPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -41,7 +41,7 @@ export default function App() {
   }, []);
 
   // Public scorecards, player cards and overlays are readable without an account.
-  const publicRoute = pathname.startsWith("/p/match/") || pathname.startsWith("/p/player/") || pathname.startsWith("/overlay/");
+  const publicRoute = pathname.startsWith("/p/match/") || pathname.startsWith("/p/player/") || pathname.startsWith("/p/tournament/") || pathname.startsWith("/overlay/");
   if (!user && !publicRoute) {
     return (
       <div className="auth-shell">
@@ -70,6 +70,7 @@ export default function App() {
   else if (pathname.startsWith("/join/")) page = <JoinTeamPage token={pathname.slice("/join/".length)} />;
   else if (pathname.startsWith("/p/match/")) page = <PublicScorecardPage matchId={pathname.slice("/p/match/".length)} />;
   else if (pathname.startsWith("/p/player/")) page = <PublicPlayerPage playerId={pathname.slice("/p/player/".length)} />;
+  else if (pathname.startsWith("/p/tournament/")) page = <PublicTournamentPage tournamentId={pathname.slice("/p/tournament/".length)} />;
   else if (pathname.startsWith("/overlay/")) page = <OverlayPage matchId={pathname.slice("/overlay/".length)} />;
   else if (pathname.startsWith("/report/")) page = <ReportPage matchId={pathname.slice("/report/".length)} />;
   else if (pathname === "/create-match") page = <MatchWizardPage />;

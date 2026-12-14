@@ -328,14 +328,31 @@ const server = http.createServer(async (req, res) => {
         await run("INSERT INTO public_matches (match_id,account_id,data,updated_at) VALUES (?,?,?,?) ON CONFLICT(match_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
           [match.id, account.id, JSON.stringify(match), now]);
       }
+      for (const tournament of Array.isArray(payload.tournaments) ? payload.tournaments : []) {
+        if (!tournament?.id) continue;
+        const snapshot = {
+          ...tournament,
+          teams: (Array.isArray(payload.teams) ? payload.teams : []).filter((t) => (tournament.teamIds ?? []).includes(t.id)),
+          matches: (Array.isArray(payload.matches) ? payload.matches : []).filter((m) => m?.config?.tournamentId === tournament.id),
+        };
+        await run("INSERT INTO public_tournaments (tournament_id,account_id,data,updated_at) VALUES (?,?,?,?) ON CONFLICT(tournament_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+          [tournament.id, account.id, JSON.stringify(snapshot), now]);
+      }
       return json(res, 200, { ok: true });
     }
 
     if (route.startsWith("/api/public/match/") && req.method === "GET") {
       const matchId = decodeURIComponent(route.slice("/api/public/match/".length));
-      const row = await one("SELECT data FROM public_matches WHERE match_id = ?", [matchId]);
+      const row = await one("SELECT data, updated_at FROM public_matches WHERE match_id = ?", [matchId]);
       if (!row) return json(res, 404, { error: "Match not found" });
-      return json(res, 200, { match: parseData(row.data) });
+      return json(res, 200, { match: parseData(row.data), updatedAt: row.updated_at ?? null });
+    }
+
+    if (route.startsWith("/api/public/tournament/") && req.method === "GET") {
+      const tournamentId = decodeURIComponent(route.slice("/api/public/tournament/".length));
+      const row = await one("SELECT data, updated_at FROM public_tournaments WHERE tournament_id = ?", [tournamentId]);
+      if (!row) return json(res, 404, { error: "Tournament not found" });
+      return json(res, 200, { tournament: parseData(row.data), updatedAt: row.updated_at ?? null });
     }
 
     return json(res, 404, { error: "Not found" });

@@ -181,6 +181,7 @@ export type MatchEvent =
   | { kind: "CORRECTION"; id: ID; seq: number; targetSeq: number; payload: DeliveryPayload; at: string }
   | { kind: "INNINGS_END"; id: ID; seq: number; innings: 1 | 2; at: string }
   | { kind: "BOWLER_CHANGE"; id: ID; seq: number; innings: 1 | 2; bowler: string; at: string }
+  | { kind: "INNINGS_START"; id: ID; seq: number; innings: 1 | 2; striker: string; nonStriker: string; bowler?: string; at: string }
   | { kind: "BATTER_RESUME"; id: ID; seq: number; innings: 1 | 2; batter: string; at: string }
   | { kind: "MATCH_END"; id: ID; seq: number; at: string };
 export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; quickMatch?: boolean }

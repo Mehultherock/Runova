@@ -35,6 +35,7 @@ export function PlayerProfilePage({ playerId, initialSection }: Props) {
   const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [formatFilter, setFormatFilter] = useState("");
+  const [formWindow, setFormWindow] = useState<5 | 10 | 0>(5);
   const [coverFile, setCoverFile] = useState<File | null>(null);
 
   const own = useMemo(() => (player ? data.performances.filter((p) => p.playerId === player.id) : []), [data.performances, player]);
@@ -199,8 +200,10 @@ export function PlayerProfilePage({ playerId, initialSection }: Props) {
           </>}
 
           {tab === 6 && <>
-            <div className="card-title">Career progression</div>
-            <CareerChart points={[...own].reverse().map((p) => ({ label: p.matchTitle, strikeRate: p.batting?.balls ? (p.batting.runs / p.batting.balls) * 100 : 0, bowlingAvg: p.bowling?.wickets ? p.bowling.runsConceded / p.bowling.wickets : null }))} />
+            <div className="card-head"><div className="card-title">Form graph</div><div className="chip-row">
+              {([5, 10, 0] as const).map((n) => <button key={n} className={`chip ${formWindow === n ? "active" : ""}`} onClick={() => setFormWindow(n)}>{n === 0 ? "All" : `Last ${n}`}</button>)}
+            </div></div>
+            <CareerChart points={[...(formWindow ? own.slice(-formWindow) : own)].reverse().map((p) => ({ label: p.matchTitle, strikeRate: p.batting?.balls ? (p.batting.runs / p.batting.balls) * 100 : 0, bowlingAvg: p.bowling?.wickets ? p.bowling.runsConceded / p.bowling.wickets : null }))} />
             <div className="grid-2">
               <div><div className="card-title">Runs per match</div><svg viewBox="0 0 300 100" style={{ width: "100%" }}><polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={own.map((p, i) => `${10 + (i / Math.max(1, own.length - 1)) * 280},${90 - (p.batting?.runs ?? 0) / 2}`).join(" ")} /></svg></div>
               <div><div className="card-title">Wickets per match</div><svg viewBox="0 0 300 100" style={{ width: "100%" }}><polyline fill="none" stroke="#22D3EE" strokeWidth="2" points={own.map((p, i) => `${10 + (i / Math.max(1, own.length - 1)) * 280},${90 - (p.bowling?.wickets ?? 0) * 12}`).join(" ")} /></svg></div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import {
-  confirmPhoneOtp, sendPhoneOtp, signInWithApple, signInWithFirebaseEmail, signInWithGoogle,
+  confirmPhoneOtp, sendPasswordReset, sendPhoneOtp, signInWithApple, signInWithFirebaseEmail, signInWithGoogle,
   signOutFirebase, watchFirebaseSession,
 } from "@/lib/firebase";
 import type { ConfirmationResult } from "firebase/auth";
@@ -44,13 +44,35 @@ export function AuthPage() {
     navigate("/");
   };
 
+  const FRIENDLY_ERRORS: Record<string, string> = {
+    "auth/invalid-credential": "Email or password is incorrect. If you created it in the older RUNOVA Firebase project, use Create account here or reset your password.",
+    "auth/user-not-found": "No account found for this email. Use Create account.",
+    "auth/wrong-password": "Wrong password. Use Reset password below.",
+    "auth/email-already-in-use": "This email already has an account — use Sign in.",
+    "auth/weak-password": "Password must be at least 6 characters.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "auth/too-many-requests": "Too many attempts. Wait a minute and try again.",
+    "auth/network-request-failed": "Network error — check your connection and retry.",
+    "auth/operation-not-allowed": "Email sign-in is not enabled in the Firebase Console.",
+  };
+
   const showError = (fallback: string, e: unknown) => {
     const raw = e instanceof Error ? e.message : fallback;
     const code = (e as { code?: string } | null)?.code ?? "";
-    const domainIssue = code.includes("unauthorized-domain") || /domain|authoriz/i.test(raw);
-    setError(domainIssue
-      ? `${raw} — add "${window.location.hostname}" to Firebase → Authentication → Settings → Authorized domains.`
-      : raw);
+    if (code.includes("unauthorized-domain") || /domain|authoriz/i.test(raw)) {
+      setError(`${raw} — add "${window.location.hostname}" to Firebase → Authentication → Settings → Authorized domains.`);
+      return;
+    }
+    setError(FRIENDLY_ERRORS[code] ?? raw);
+  };
+
+  const resetPassword = async () => {
+    try {
+      setError("");
+      if (!firebaseEmail.trim()) { setError("Enter your email first."); return; }
+      await sendPasswordReset(firebaseEmail);
+      setNotice("Password reset email sent. Check your inbox.");
+    } catch (e) { showError("Could not send reset email.", e); }
   };
 
   const googleSignIn = async () => {
@@ -144,6 +166,7 @@ export function AuthPage() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button className="btn btn-ghost btn-sm" disabled={!firebaseConfigured} onClick={() => void firebaseEmailSignIn(false)}>Sign in</button>
                 <button className="btn btn-ghost btn-sm" disabled={!firebaseConfigured} onClick={() => void firebaseEmailSignIn(true)}>Create account</button>
+                <button className="btn btn-ghost btn-sm" disabled={!firebaseConfigured} onClick={() => void resetPassword()}>Reset password</button>
               </div>
             </div>
             {notice && <p className="hint" style={{ marginTop: 10 }}>{notice}</p>}

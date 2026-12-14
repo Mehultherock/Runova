@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { Printer } from "lucide-react";
 import { useRunovaData } from "@/data/store";
 import { replayMatchEvents } from "@/domain/scoringEngine";
-import { matchHighlights, matchMvp } from "@/domain/insights";
+import { matchHighlights } from "@/domain/insights";
+import { matchAwards } from "@/domain/matchAwards";
 import { navigate } from "@/router";
 
 const rate = (r: number, b: number) => (b ? ((r / b) * 6).toFixed(2) : "0.00");
@@ -14,7 +15,7 @@ export function ReportPage({ matchId }: { matchId: string }) {
 
   if (!match || !state) return <div className="card card-pad empty"><h3>Match not found</h3><button className="btn btn-ghost" onClick={() => navigate("/")}>Home</button></div>;
   const cfg = match.config;
-  const mvp = matchMvp(state, cfg);
+  const mvp = matchAwards(state, cfg, [match]).playerOfMatch;
   const highlights = matchHighlights(state, cfg);
 
   return (
@@ -68,7 +69,7 @@ export function ReportPage({ matchId }: { matchId: string }) {
           );
         })}
 
-        {mvp && <section className="report-section"><div className="report-section-title">Player of the Match — impact based</div><p className="report-mvp">{mvp.name} <span className="num">{mvp.label}</span> · impact score {mvp.score.toFixed(1)}</p></section>}
+        {mvp && <section className="report-section"><div className="report-section-title">Player of the Match — impact based</div><p className="report-mvp">{mvp.name} <span className="num">{mvp.title}</span> · {mvp.detail} · impact score {mvp.score.toFixed(1)}</p></section>}
 
         <section className="report-section">
           <div className="report-section-title">Key moments</div>

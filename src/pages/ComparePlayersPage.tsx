@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, GitCompare } from "lucide-react";
 import { useRunovaData } from "@/data/store";
 import { calculateCareerStats } from "@/domain/stats";
+import { headToHead } from "@/domain/h2h";
 import { badgesFor } from "@/domain/badges";
 import { navigate } from "@/router";
 
@@ -13,6 +14,7 @@ export function ComparePlayersPage() {
   const sb = useMemo(() => players.find((p) => p.id === b), [players, b]);
   const sta = useMemo(() => (sa ? calculateCareerStats(sa, performances) : null), [sa, performances]);
   const stb = useMemo(() => (sb ? calculateCareerStats(sb, performances) : null), [sb, performances]);
+  const h2h = useMemo(() => (sa && sb ? headToHead(performances.filter((p) => p.playerId === sa.id), performances.filter((p) => p.playerId === sb.id)) : null), [sa, sb, performances]);
 
   const rows: { label: string; get: (s: NonNullable<typeof sta>) => string | number; higher?: boolean }[] = [
     { label: "Matches", get: (s) => s.matches },
@@ -45,6 +47,16 @@ export function ComparePlayersPage() {
               <thead><tr><th>Metric</th><th>{sa.name}</th><th>{sb.name}</th></tr></thead>
               <tbody>{rows.map((r) => <tr key={r.label}><td>{r.label}</td><td className="num">{r.get(sta)}</td><td className="num">{r.get(stb)}</td></tr>)}</tbody>
             </table>
+            {h2h && <div className="card card-pad" style={{ marginTop: 14 }}>
+              <div className="card-head"><h3 className="card-title">Head to head</h3><span className="badge badge-lime num">{h2h.meetings} matches</span></div>
+              <div className="stat-tiles" style={{ marginTop: 10 }}>
+                <div className="stat-tile"><div className="stat-label">Runs — {sa.name}</div><div className="stat-value num">{h2h.aRuns}</div></div>
+                <div className="stat-tile"><div className="stat-label">Runs — {sb.name}</div><div className="stat-value num">{h2h.bRuns}</div></div>
+                <div className="stat-tile"><div className="stat-label">Wickets — {sa.name}</div><div className="stat-value num">{h2h.aWickets}</div></div>
+                <div className="stat-tile"><div className="stat-label">Wickets — {sb.name}</div><div className="stat-value num">{h2h.bWickets}</div></div>
+              </div>
+              <p className="hint" style={{ marginTop: 8 }}>Best in shared matches: {sa.name} <b className="num">{h2h.aBest}</b> · {sb.name} <b className="num">{h2h.bBest}</b></p>
+            </div>}
             <div className="grid-2" style={{ marginTop: 16 }}>
               <div><div className="card-title">{sa.name} badges</div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{badgesFor(sta).filter((x) => x.unlocked).map((x) => <span key={x.id} className="badge badge-lime">{x.label}</span>)}</div></div>
               <div><div className="card-title">{sb.name} badges</div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{badgesFor(stb).filter((x) => x.unlocked).map((x) => <span key={x.id} className="badge badge-lime">{x.label}</span>)}</div></div>

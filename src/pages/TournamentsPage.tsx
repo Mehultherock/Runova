@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import QRCode from "qrcode";
-import { CalendarDays, Check, Copy, Plus, Trophy } from "lucide-react";
+import { CalendarDays, Check, Copy, Plus, Share2, Trophy } from "lucide-react";
 import { store, useRunovaData } from "@/data/store";
 import { replayMatchEvents } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
@@ -154,7 +154,7 @@ export function TournamentsPage() {
           </div>
           {tournament && <div className="stack">
             <div className="card card-pad">
-              <div className="card-head"><h3 className="card-title">{tournament.name}</h3><div style={{ display: "flex", gap: 6 }}><button className="btn btn-ghost btn-sm" onClick={() => { const c = store.cloneTournament(tournament.id); if (c) setSelectedId(c.id); }}><Copy size={13} /> Clone</button><button className="btn btn-ghost btn-sm" onClick={() => navigate("/create-match")}>Create match</button></div></div>
+              <div className="card-head"><h3 className="card-title">{tournament.name}</h3><div style={{ display: "flex", gap: 6 }}><button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}#/p/tournament/${tournament.id}`); }}><Share2 size={13} /> Public page</button><button className="btn btn-ghost btn-sm" onClick={() => { const c = store.cloneTournament(tournament.id); if (c) setSelectedId(c.id); }}><Copy size={13} /> Clone</button><button className="btn btn-ghost btn-sm" onClick={() => navigate("/create-match")}>Create match</button></div></div>
               <div className="invite-box"><code>{`${window.location.origin}${window.location.pathname}#/tournament/${tournament.inviteToken}`}</code><button className="btn btn-ghost btn-sm" onClick={() => { void QRCode.toDataURL(`${window.location.origin}/#/tournament/${tournament.inviteToken}`, { width: 150 }).then(setQr); }}>QR</button></div>
               {qr && <img src={qr} alt="Tournament invite QR" style={{ width: 140, marginTop: 10, borderRadius: 8 }} />}
               <p className="hint" style={{ marginTop: 8 }}>{tournament.description || "No description."} · {tournament.ballType} · {tournament.ageGroup} · {tournament.category}</p>
