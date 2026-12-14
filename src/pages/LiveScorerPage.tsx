@@ -12,7 +12,7 @@ import { canScoreTeam, rolesForPlayer } from "@/domain/team";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
 import { DISMISSALS } from "@/domain/matchRules";
-import { eligibleBowlers, lastEffectiveDelivery, parScore, powerplayStatus, replayMatchEvents, winProbability } from "@/domain/scoringEngine";
+import { eligibleBowlers, lastEffectiveDelivery, powerplayStatus, replayMatchEvents, targetInfo, winProbability } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
 import type { DismissalType, Extras, Match, MatchConfig, Shot } from "@/types";
 
@@ -291,8 +291,24 @@ export function LiveScorerPage({ matchId }: Props) {
       </div>
 
       {state.freeHit && <div className="free-hit-banner"><b>FREE HIT</b> — next ball is free. Only run out, hit wicket, obstruction or timed out can dismiss the batter.</div>}
-      {powerplayStatus(cfg, inn.legalBalls).active && <div className="powerplay-badge">Powerplay · over {powerplayStatus(cfg, inn.legalBalls).over} of {powerplayStatus(cfg, inn.legalBalls).total}</div>}
+      {(() => { const p = powerplayStatus(cfg, inn.legalBalls); return p.active ? <div className="powerplay-banner">⚡ Powerplay active · over {p.over} of {p.total}</div> : p.total > 0 ? <div className="powerplay-badge">Powerplay over · fielding restrictions ended</div> : null; })()}
       {state.superOverRequired && <div className="free-hit-banner super-over"><b>SUPER OVER REQUIRED</b> <button className="btn btn-primary btn-sm" onClick={startSuperOver}>Start Super Over</button></div>}
+
+      {state.result && match.status === "completed" && <div className="match-end-card">
+        <span className="badge badge-lime">Match complete</span>
+        <h2 className="match-end-result">{state.result}</h2>
+        <p className="page-sub">{cfg.title} · {cfg.format} · {cfg.venue}</p>
+        {match.summary && <div className="card card-pad" style={{ maxWidth: 620, margin: "16px auto", textAlign: "left" }}>
+          <div className="card-head"><h3 className="card-title">AI match summary</h3><span className="badge badge-lime">Grounded</span></div>
+          <p className="hint" style={{ whiteSpace: "pre-line", fontSize: 13 }}>{match.summary}</p>
+        </div>}
+        <div className="hero-actions" style={{ justifyContent: "center" }}>
+          <button className="btn btn-primary" onClick={() => void shareLive()}><Share2 size={15} /> Share result</button>
+          <button className="btn btn-ghost" onClick={() => navigate(`/matches/${match.id}`)}>View scorecard</button>
+          {(state.superOverRequired || state.result.toLowerCase().includes("tied")) && <button className="btn btn-ghost" onClick={startSuperOver}>Start Super Over</button>}
+          <button className="btn btn-ghost" onClick={() => navigate("/")}>Back to Home</button>
+        </div>
+      </div>}
 
       <section className="scoreboard">
         <div>
@@ -302,7 +318,7 @@ export function LiveScorerPage({ matchId }: Props) {
         </div>
         <div style={{ flex: 1, minWidth: 180 }}>
           <div className="hint">vs {bowlingName}</div>
-          {state.target && <div className="score-target">Target {state.target} · Par {parScore(state, cfg)}</div>}
+          {state.target && (() => { const t = targetInfo(state, cfg); return <div className="rrr-hero"><div className="stat-label">Need {t.runsNeeded} off {t.ballsLeft} · Target {t.target}</div><div className="stat-value num">RRR {t.rrr}</div></div>; })()}
           <div className="prob-bar"><div style={{ width: `${winPct}%` }} /></div>
           <div className="hint">Chance of chasing: <b className="num">{winPct}%</b> {state.freeHit && <span className="badge badge-lime">Free Hit</span>}</div>
         </div>
@@ -392,7 +408,7 @@ export function LiveScorerPage({ matchId }: Props) {
             <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => score(0, { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 5 })}>Penalty +5</button>
             <button className="btn btn-ghost extra-btn" disabled={awaitingBowler} onClick={() => { setDismissal("retired hurt"); setNewBatter(""); setShowWicket(true); }}>Retire hurt</button>
             <button className="btn btn-danger big-action" disabled={awaitingBowler} onClick={() => { setDismissal("bowled"); setNewBatter(""); setShowWicket(true); }}>Wicket</button>
-            <button className="btn btn-ghost big-action" disabled={!effectiveBall || match.status !== "live" || !!state.result} onClick={undo}><RotateCcw size={16} /> Undo last ball</button>
+            <button className="btn btn-danger big-action" disabled={!effectiveBall || match.status !== "live" || !!state.result} onClick={undo}><RotateCcw size={16} /> Undo last ball</button>
             <button className="btn btn-ghost big-action" disabled={!canCorrect} onClick={() => openCorrection()}>Correct ball</button>
           </div>
 

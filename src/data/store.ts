@@ -60,6 +60,12 @@ function clearPending() { try { localStorage.removeItem("runova.sync.pending"); 
 export function pendingSync(): boolean {
   try { return localStorage.getItem("runova.sync.pending") === "1"; } catch { return false; }
 }
+export function hasGuestData(): boolean {
+  try { return !!(localStorage.getItem(dataKey("guest")) ?? localStorage.getItem(LEGACY_KEY)); } catch { return false; }
+}
+export function hasPendingGuestClaim(): boolean {
+  try { return localStorage.getItem("runova.guest.pending") === "1"; } catch { return false; }
+}
 export function notifyData() { listeners.forEach((fn) => fn()); }
 const patchTeam = (id: ID, fn: (t: Team) => Team) => {
   data = { ...data, teams: data.teams.map((t) => (t.id === id ? fn(t) : t)) };
@@ -346,6 +352,12 @@ export const store = {
     data = { ...data, tournaments: data.tournaments.map((t) => (t.id === tournamentId && !t.teamIds.includes(teamId) ? { ...t, teamIds: [...t.teamIds, teamId] } : t)) };
     persist();
   },
+  claimPendingGuest(): boolean {
+    const ok = this.claimGuestData();
+    if (ok) this.claimAllGuestMatches(accountId);
+    try { localStorage.removeItem("runova.guest.pending"); } catch { /* memory */ }
+    return ok;
+  },
   /** Bring matches scored before sign-in into the signed-in account. */
   claimGuestData(): boolean {
     if (accountId === "guest") return false;
@@ -562,9 +574,10 @@ export const accountStore = {
       saveAccounts([...accounts, account]);
     }
     try { localStorage.setItem(SESSION_KEY, account.id); } catch { /* in-memory */ }
+    if (hasGuestData()) {
+      try { localStorage.setItem("runova.guest.pending", "1"); } catch { /* memory */ }
+    }
     store.setAccount(account.id);
-    const claimedGuest = store.claimGuestData();
-    if (claimedGuest) store.claimAllGuestMatches(account.id);
 
     // Every Firebase account needs a linked player passport so /profile shows
     // that user's real records instead of the empty state.

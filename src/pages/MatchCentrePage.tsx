@@ -183,16 +183,20 @@ export function MatchCentrePage({ matchId }: Props) {
               return (
                 <div key={n}>
                   <div className="card-title">{copyright(n as 1 | 2)} — {inn.runs}/{inn.wickets} ({Math.floor(inn.legalBalls / 6)}.{inn.legalBalls % 6} ov)</div>
-                  <table style={{ marginBottom: 18 }}>
+                  <table className="score-table" style={{ marginBottom: 18 }}>
                     <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th><th>Dismissal</th></tr></thead>
                     <tbody>{inn.batters.map((b) => { const fielder = inn.allBalls.find((x) => x.batter === b.name && x.wicket)?.fielder; return <tr key={b.name}><td>{b.name}</td><td className="num">{b.runs}</td><td className="num">{b.balls}</td><td className="num">{b.fours}</td><td className="num">{b.sixes}</td><td className="num">{rate(b.runs, b.balls)}</td><td>{b.out ? `${b.dismissal}${fielder ? ` (${fielder})` : ""}` : b.retiredHurt ? "retired hurt" : "not out"}</td></tr>; })}</tbody>
                   </table>
                   <div className="card-title">Bowling</div>
-                  <table>
+                  <table className="score-table">
                     <thead><tr><th>Bowler</th><th>O</th><th>R</th><th>W</th><th>Econ</th><th>M</th><th>Dots</th><th>Wd</th><th>NB</th></tr></thead>
                     <tbody>{inn.bowlers.map((b) => <tr key={b.name}><td>{b.name}</td><td className="num">{(b.balls / 6).toFixed(1)}</td><td className="num">{b.runs}</td><td className="num">{b.wickets}</td><td className="num">{rate(b.runs, b.balls)}</td><td className="num">{b.maidens}</td><td className="num">{b.dots}</td><td className="num">{b.wides}</td><td className="num">{b.noBalls}</td></tr>)}</tbody>
                   </table>
                   <p className="hint" style={{ marginTop: 8 }}>Extras {inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty}: wd {inn.extras.wides}, nb {inn.extras.noBalls}, b {inn.extras.byes}, lb {inn.extras.legByes}, p {inn.extras.penalty}</p>
+                  <div className="grid-2" style={{ marginTop: 14 }}>
+                    <div><div className="stat-label">Fall of wickets</div><p className="hint">{inn.fallOfWickets.length ? inn.fallOfWickets.map((f) => `${f.wicket}/${f.runs} ${f.batter} (${f.over})`).join(" · ") : "None yet"}</p></div>
+                    <div><div className="stat-label">Partnerships</div><p className="hint">{inn.partnerships.length ? inn.partnerships.map((p) => `${p.runs} (${p.balls}) ${p.batters}`).join(" · ") : "No completed partnerships"} · Current {inn.currentPartnership.runs} ({inn.currentPartnership.balls})</p></div>
+                  </div>
                 </div>
               );
             })}

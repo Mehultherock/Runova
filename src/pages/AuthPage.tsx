@@ -6,7 +6,7 @@ import {
 } from "@/lib/firebase";
 import type { ConfirmationResult } from "firebase/auth";
 import { firebaseConfigured } from "@/lib/firebaseConfig";
-import { accountStore, store, userStore } from "@/data/store";
+import { accountStore, hasPendingGuestClaim, store, userStore } from "@/data/store";
 import { navigate } from "@/router";
 import type { CurrentUser } from "@/types";
 
@@ -21,6 +21,7 @@ export function AuthPage() {
   const [error, setError] = useState("");
   const [current, setCurrent] = useState<CurrentUser | null>(userStore.get());
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
   const recaptcha = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,13 +36,17 @@ export function AuthPage() {
 
   useEffect(() => watchFirebaseSession((user) => {
     if (!user) { setCurrent(null); return; }
-    void accountStore.loginFirebaseUser(user).then(() => setCurrent(userStore.get()));
+    void accountStore.loginFirebaseUser(user).then(() => { setCurrent(userStore.get()); if (hasPendingGuestClaim()) setClaimOpen(true); });
   }), []);
 
+  const afterOnboarding = () => {
+    if (hasPendingGuestClaim()) { setClaimOpen(true); return; }
+    navigate("/");
+  };
   const finishLogin = (accountId: string) => {
     setCurrent(userStore.get());
     if (!localStorage.getItem(`runova.privacy.asked.${accountId}`)) { setPrivacyOpen(true); return; }
-    navigate("/");
+    afterOnboarding();
   };
 
   const FRIENDLY_ERRORS: Record<string, string> = {
@@ -187,8 +192,19 @@ export function AuthPage() {
                 if (player) store.updatePlayer(player.id, { privacy: value });
                 localStorage.setItem(`runova.privacy.asked.${id}`, value);
               }
-              setPrivacyOpen(false); navigate("/");
+              setPrivacyOpen(false); afterOnboarding();
             }}>{value === "public" ? "Public — anyone with the link" : value === "followers" ? "Followers only" : "Team only"}</button>)}
+          </div>
+        </div>
+      </div>}
+
+      {claimOpen && <div className="modal-backdrop">
+        <div className="modal-panel">
+          <div className="card-head"><h3 className="card-title">Unclaimed matches</h3><span className="badge badge-lime">Guest data</span></div>
+          <p className="hint">You scored matches as a guest on this device. Claim them now to save them to this account — nothing is lost either way.</p>
+          <div className="stack">
+            <button className="btn btn-primary" onClick={() => { store.claimPendingGuest(); setClaimOpen(false); navigate("/"); }}>Claim now</button>
+            <button className="btn btn-ghost" onClick={() => { try { localStorage.removeItem("runova.guest.pending"); } catch { /* memory */ } setClaimOpen(false); navigate("/"); }}>Maybe later</button>
           </div>
         </div>
       </div>}
