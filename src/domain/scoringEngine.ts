@@ -164,9 +164,13 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
   };
 
   ensureBowlers(state.innings[0], secondTeam);
+  // Both innings need a bowler pool from the start — otherwise the innings-2
+  // opening-lineup prompt has no bowlers to choose from.
+  ensureBowlers(state.innings[1], firstTeam);
   state.innings[0].bowler = config.openingBowler && state.innings[0].bowlers.some((b) => b.name === config.openingBowler)
     ? config.openingBowler
     : state.innings[0].bowlers[0]?.name ?? "";
+  state.innings[1].bowler = state.innings[1].bowlers[0]?.name ?? "";
 
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   const closePartnership = (inn: InningsState) => {

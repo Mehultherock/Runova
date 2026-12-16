@@ -182,6 +182,14 @@ test("byes and leg-byes are not charged to the bowler", () => {
   assert.equal(bowler?.overRuns, 0);
 });
 
+test("innings 2 has a bowler pool before its opening lineup is recorded", () => {
+  const state = replayMatchEvents(config, [
+    { kind: "INNINGS_END", id: "ie", seq: 1, innings: 1, at: "2026-01-01T00:00:00Z" },
+  ]);
+  assert.ok(state.innings[1].bowlers.length > 0, "second innings bowlers must be available");
+  assert.ok(eligibleBowlers(state, config, true).length > 0);
+});
+
 test("retired hurt does not count as a wicket and can resume", () => {
   const events: MatchEvent[] = [
     delivery(1, 0, {}, { type: "retired hurt", batterName: "A1", newBatter: "A3" }),
