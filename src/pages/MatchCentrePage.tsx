@@ -3,6 +3,7 @@ import { ArrowLeft, Download, FileText, Image as ImageIcon, Share2, Sparkles, Tv
 import { CoinToss3D } from "@/components/CoinToss3D";
 import { ShareCardModal } from "@/components/ShareCardModal";
 import { motmCard, scorecardCard, whatsappShareUrl } from "@/lib/shareCards";
+import { copyText, shareLink } from "@/lib/sharing";
 import { matchHighlights } from "@/domain/insights";
 import { matchAwards } from "@/domain/matchAwards";
 import { publishMatchToPassports } from "@/domain/publish";
@@ -31,11 +32,18 @@ export function MatchCentrePage({ matchId }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
   const [summary, setSummary] = useState<{ text: string; source: string } | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [shareNotice, setShareNotice] = useState("");
   const [tossOpen, setTossOpen] = useState(false);
   const [tossResult, setTossResult] = useState<"Heads" | "Tails" | null>(null);
   const [correctionSeq, setCorrectionSeq] = useState("");
   const [correctionRuns, setCorrectionRuns] = useState(0);
   const state = useMemo(() => match ? replayMatchEvents(match.config, match.events) : null, [match]);
+
+  useEffect(() => {
+    if (!shareNotice) return;
+    const timer = window.setTimeout(() => setShareNotice(""), 2600);
+    return () => window.clearTimeout(timer);
+  }, [shareNotice]);
 
   useEffect(() => {
     if (!match || match.status !== "completed") return;
@@ -131,14 +139,14 @@ export function MatchCentrePage({ matchId }: Props) {
         <div className="card-head"><h3 className="card-title">Match summary</h3><span className="badge badge-lime">AI + grounded</span></div>
         <p className="hint" style={{ fontSize: 13, whiteSpace: "pre-line" }}>{match.summary}</p>
         <div className="chip-row" style={{ marginTop: 8 }}>
-          <button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(`${cfg.title}: ${match.summary}`); }}>Copy summary</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => void copyText(`${cfg.title}: ${match.summary}`).then(setShareNotice)}>Copy summary</button>
           <button className="btn btn-ghost btn-sm" onClick={() => window.open(whatsappShareUrl(`${cfg.title}: ${match.summary}`), "_blank", "noopener")}>WhatsApp</button>
-          <button className="btn btn-ghost btn-sm" onClick={() => {
-            const payload = { title: cfg.title, text: `${cfg.title}: ${match.summary}` };
-            const shareFn = (navigator as unknown as { share?: (d: ShareData) => Promise<void> }).share;
-            if (shareFn) void shareFn(payload);
-            else void navigator.clipboard?.writeText(payload.text);
-          }}>Share / Instagram</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => void shareLink({
+            title: cfg.title, text: `${cfg.title}: ${match.summary}`,
+            url: `${window.location.origin}${window.location.pathname}#/p/match/${match.id}`,
+          }).then(setShareNotice)}>Share / Instagram</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShareOpen(true)}>Scorecard image</button>
+          {shareNotice && <span className="share-notice">{shareNotice}</span>}
         </div>
       </div>}
 

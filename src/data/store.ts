@@ -319,6 +319,8 @@ export const store = {
   appendEvent(matchId: ID, event: MatchEvent) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, events: [...m.events, event] } : m)) }; persist();
   },
+  setMatchNotes(matchId: ID, notes: string) { data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, notes } : m)) }; persist(); },
+  renameTemplate(id: ID, name: string) { data = { ...data, templates: data.templates.map((t) => (t.id === id ? { ...t, name } : t)) }; persist(); },
   claimMatch(matchId: ID, userId: ID) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, createdBy: m.createdBy ?? userId, claimedBy: userId } : m)) }; persist();
   },

@@ -182,6 +182,14 @@ test("byes and leg-byes are not charged to the bowler", () => {
   assert.equal(bowler?.overRuns, 0);
 });
 
+test("a substitute added mid-match can bat and bowl", () => {
+  const state = replayMatchEvents(config, [
+    { kind: "SUBSTITUTE", id: "s1", seq: 1, innings: 1, name: "Sub One", forPlayer: "A1", at: "2026-01-01T00:00:00Z" } as MatchEvent,
+  ]);
+  assert.ok(state.innings[0].batters.some((b) => b.name === "Sub One" && b.substitute));
+  assert.ok(state.innings[0].bowlers.some((b) => b.name === "Sub One"));
+});
+
 test("innings 2 has a bowler pool before its opening lineup is recorded", () => {
   const state = replayMatchEvents(config, [
     { kind: "INNINGS_END", id: "ie", seq: 1, innings: 1, at: "2026-01-01T00:00:00Z" },

@@ -10,6 +10,7 @@ export interface BatterState {
   fours: number;
   sixes: number;
   out: boolean;
+  substitute?: boolean;
   retirement?: "hurt" | "out";
   retiredHurt?: boolean;
   dismissal?: string;
@@ -53,6 +54,7 @@ export interface InningsState {
   extras: Extras;
   batters: BatterState[];
   bowlers: BowlerState[];
+  substitutes: string[];
   striker: string;
   nonStriker: string;
   bowler: string;
@@ -95,7 +97,7 @@ function newInnings(batting: MatchTeamView): InningsState {
   const bowlers: BowlerState[] = [];
   return {
     runs: 0, wickets: 0, legalBalls: 0, extras: zeroExtras(),
-    batters, bowlers,
+    batters, bowlers, substitutes: [],
     striker: batters[0]?.name ?? "", nonStriker: batters[1]?.name ?? "", bowler: "",
     allBalls: [], recentBalls: [], fallOfWickets: [], partnerships: [],
     currentPartnership: { runs: 0, balls: 0 }, shots: [], dots: 0, boundaries: 0, complete: false,
@@ -210,6 +212,22 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
       if (nonStriker) { nonStriker.onStrike = false; inn.nonStriker = nonStriker.name; }
       inn.batters.forEach((b) => { b.onStrike = b.name === inn.striker; });
       if (event.bowler && inn.bowlers.some((b) => b.name === event.bowler)) inn.bowler = event.bowler;
+      continue;
+    }
+    if (event.kind === "SUBSTITUTE") {
+      const inn = state.innings[event.innings - 1];
+      const name = event.name.trim();
+      if (name && !inn.batters.some((b) => b.name === name)) {
+        inn.substitutes.push(name);
+        inn.batters.push({
+          name, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, onStrike: false, substitute: true,
+          order: inn.batters.length + 1,
+        });
+        ensureBowlers(inn, event.innings === 1 ? secondTeam : firstTeam);
+        if (!inn.bowlers.some((b) => b.name === name)) {
+          inn.bowlers.push({ name, balls: 0, runs: 0, wickets: 0, maidens: 0, wides: 0, noBalls: 0, dots: 0, overRuns: 0 });
+        }
+      }
       continue;
     }
     if (event.kind === "BATTER_RESUME") {

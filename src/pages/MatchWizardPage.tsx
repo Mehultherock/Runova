@@ -274,13 +274,16 @@ export function MatchWizardPage() {
                 </select>
                 <input className="input" style={{ maxWidth: 200 }} value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="Template name" />
                 <button className="btn btn-ghost btn-sm" onClick={() => { store.saveTemplate(templateName || title, buildConfig()); setTemplateName(""); setError("Match setup saved as a template."); }}>Save setup</button>
-                {data.templates.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { const t = data.templates[data.templates.length - 1]; store.deleteTemplate(t.id); }}>Delete last</button>}
+                {data.templates.length > 0 && <span className="hint">{data.templates.length} saved · rename or delete below</span>}
               </div>
               <span className="hint">Saves teams, players, overs, rules, gully preset and ball type — start your weekly match in seconds.</span>
+              {data.templates.length === 0 && <p className="hint" style={{ marginTop: 6 }}>No templates yet. Set up your usual match and tap <b>Save setup</b> — next week it's one tap.</p>}
               {data.templates.length > 0 && <div className="chip-row" style={{ marginTop: 8 }}>
                 {data.templates.map((t) => <span key={t.id} className="chip" style={{ gap: 6 }}>
                   {t.name}
                   <button className="btn btn-primary btn-sm" style={{ padding: "2px 7px" }} onClick={() => startFromTemplate(t.id)}>Start</button>
+                  <button className="btn btn-ghost btn-sm" style={{ padding: "2px 7px" }} onClick={() => { const name = window.prompt("Template name", t.name); if (name?.trim()) store.renameTemplate(t.id, name.trim()); }}>Rename</button>
+                  <button className="btn btn-ghost btn-sm" style={{ padding: "2px 7px" }} onClick={() => store.deleteTemplate(t.id)}>Delete</button>
                 </span>)}
               </div>}
             </div>

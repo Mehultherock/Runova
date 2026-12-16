@@ -334,6 +334,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .lineup-row.out { opacity: .6; }
 .lineup-row .row-main { font-weight: 700; }
 .lineup-row .hint { margin-left: auto; }
+.live-pill { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 14px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #fff; background: var(--live); border-radius: 999px; padding: 5px 12px; }
+.live-pill i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: liveBlink 1.2s ease-in-out infinite alternate; }
+@keyframes liveBlink { from { opacity: 1; } to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .live-pill i { animation: none; } }
 
 /* ---------- Scroll story ---------- */
 .story {

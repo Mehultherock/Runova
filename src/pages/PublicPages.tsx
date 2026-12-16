@@ -63,7 +63,7 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
   const match = local ?? remote;
   const state = useMemo(() => (match ? replayMatchEvents(match.config, match.events) : null), [match]);
   if (!match || !state) return <Shell title={loading ? "Loading scorecard…" : "Match not found"}>
-    <p className="hint">{loading ? "Fetching the latest public score." : "This match is not available or was removed."}</p>
+    {loading ? <div className="stack" style={{ gap: 10 }}><div className="skeleton" style={{ width: "60%" }} /><div className="skeleton" /><div className="skeleton" style={{ width: "80%" }} /></div> : <p className="hint">This match is not available or was removed.</p>}
   </Shell>;
   const cfg = match.config;
   const active = state.innings[state.activeInnings - 1];
@@ -79,6 +79,8 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
       </div>
       {match.summary && <div className="inline-panel" style={{ marginTop: 12 }}><div className="card-title">Match summary</div><p className="hint" style={{ whiteSpace: "pre-line" }}>{match.summary}</p></div>}
       <div className="chip-row" style={{ margin: "10px 0 18px" }}>
+        {match.status === "live" && !state.result && <span className="live-pill"><i /> LIVE</span>}
+
         <span className="badge badge-lime">{cfg.format} · {cfg.overs} overs</span>
         {power.active && <span className="badge badge-lime">Powerplay · {power.over}/{power.total}</span>}
         {state.freeHit && <span className="badge badge-lime">Free hit</span>}

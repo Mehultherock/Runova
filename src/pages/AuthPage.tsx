@@ -22,6 +22,7 @@ export function AuthPage() {
   const [current, setCurrent] = useState<CurrentUser | null>(userStore.get());
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
+  const [toast, setToast] = useState("");
   const recaptcha = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -198,12 +199,13 @@ export function AuthPage() {
         </div>
       </div>}
 
+      {toast && <div className="more-toast" style={{ bottom: 24 }}>{toast}</div>}
       {claimOpen && <div className="modal-backdrop">
         <div className="modal-panel">
           <div className="card-head"><h3 className="card-title">Unclaimed matches</h3><span className="badge badge-lime">Guest data</span></div>
           <p className="hint">You scored matches as a guest on this device. Claim them now to save them to this account — nothing is lost either way.</p>
           <div className="stack">
-            <button className="btn btn-primary" onClick={() => { store.claimPendingGuest(); setClaimOpen(false); navigate("/"); }}>Claim now</button>
+            <button className="btn btn-primary" onClick={() => { const ok = store.claimPendingGuest(); setClaimOpen(false); setToast(ok ? "All guest matches claimed and saved to your profile." : "No guest matches to claim — you're all set."); window.setTimeout(() => { setToast(""); navigate("/"); }, 1400); }}>Claim all</button>
             <button className="btn btn-ghost" onClick={() => { try { localStorage.removeItem("runova.guest.pending"); } catch { /* memory */ } setClaimOpen(false); navigate("/"); }}>Maybe later</button>
           </div>
         </div>

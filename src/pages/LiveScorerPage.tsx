@@ -11,6 +11,8 @@ import { pendingSync, store, useRunovaData, userStore } from "@/data/store";
 import { canScoreTeam, rolesForPlayer } from "@/domain/team";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
+import { scorecardCard, shareImage } from "@/lib/shareCards";
+import { downloadCard, shareLink } from "@/lib/sharing";
 import { DISMISSALS } from "@/domain/matchRules";
 import { eligibleBowlers, lastEffectiveDelivery, powerplayStatus, replayMatchEvents, targetInfo, winProbability } from "@/domain/scoringEngine";
 import { navigate } from "@/router";
@@ -42,6 +44,10 @@ export function LiveScorerPage({ matchId }: Props) {
   const [openingNonStriker, setOpeningNonStriker] = useState("");
   const [openingBowler, setOpeningBowler] = useState("");
   const [editLineup, setEditLineup] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+  const [subName, setSubName] = useState("");
+  const [subFor, setSubFor] = useState("");
+  const [matchNotes, setMatchNotes] = useState("");
   const [note, setNote] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [nextBowler, setNextBowler] = useState("");
@@ -97,6 +103,8 @@ export function LiveScorerPage({ matchId }: Props) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
+
+  useEffect(() => { setMatchNotes(match?.notes ?? ""); }, [match?.id, match?.notes]);
 
   useEffect(() => {
     if (!match) return;
@@ -200,17 +208,12 @@ export function LiveScorerPage({ matchId }: Props) {
     store.setMatchStatus(match.id, "completed");
     notify("Match result", `${cfg.title}: ${state.result ?? "completed"}`);
   };
+  const flashNotice = (message: string) => { setShareNotice(message); window.setTimeout(() => setShareNotice(""), 2600); };
   const shareLive = async () => {
     const url = `${window.location.origin}${window.location.pathname}#/p/match/${match.id}`;
-    const payload = { title: `${cfg.title} — live score`, text: `Watch ${cfg.title} live on RUNOVA`, url };
-    try {
-      const shareFn = (navigator as unknown as { share?: (data: ShareData) => Promise<void> }).share;
-      if (shareFn) await shareFn(payload);
-      else await navigator.clipboard.writeText(url);
-      setShareNotice(shareFn ? "Shared" : "Public link copied");
-    } catch { setShareNotice("Share cancelled"); }
-    window.setTimeout(() => setShareNotice(""), 2200);
+    flashNotice(await shareLink({ title: `${cfg.title} — live score`, text: `Watch ${cfg.title} live on RUNOVA`, url }));
   };
+  const saveMatch = () => flashNotice(downloadCard(scorecardCard(cfg, state), `${cfg.title.replace(/[^\w-]+/g, "-")}-scorecard.png`));
   const startSuperOver = () => {
     const superConfig: MatchConfig = {
       ...cfg, title: `${cfg.title} — Super Over`, overs: 1, powerplayOvers: 0,
@@ -305,6 +308,10 @@ export function LiveScorerPage({ matchId }: Props) {
         <div className="hero-actions" style={{ justifyContent: "center" }}>
           <button className="btn btn-primary" onClick={() => void shareLive()}><Share2 size={15} /> Share result</button>
           <button className="btn btn-ghost" onClick={() => navigate(`/matches/${match.id}`)}>View scorecard</button>
+          <button className="btn btn-primary" onClick={saveMatch}>Save match</button>
+          <button className="btn btn-ghost" onClick={() => void shareImage(scorecardCard(cfg, state), `${cfg.title} scorecard`)}>Scorecard image</button>
+          <button className="btn btn-ghost" onClick={() => void shareLive()}>Copy public link</button>
+          {shareNotice && <span className="share-notice">{shareNotice}</span>}
           {(state.superOverRequired || state.result.toLowerCase().includes("tied")) && <button className="btn btn-ghost" onClick={startSuperOver}>Start Super Over</button>}
           <button className="btn btn-ghost" onClick={() => navigate("/")}>Back to Home</button>
         </div>
@@ -346,7 +353,7 @@ export function LiveScorerPage({ matchId }: Props) {
         <div className="card card-pad">
           <div className="stat-label">Recent balls</div>
           <div className="ball-strip">
-            {inn.recentBalls.length === 0 ? <span className="hint">No deliveries yet</span> : inn.recentBalls.map((b) => <button key={b.seq} className="ball-button" title={`Correct delivery #${b.seq}`} onClick={() => openCorrection(b.seq)}><BallDot value={b.wicket ? "W" : Object.values(b.extras).some(Boolean) ? "E" : b.runs} /></button>)}
+            {inn.recentBalls.length === 0 ? <span className="hint">No deliveries yet</span> : inn.recentBalls.slice(-8).map((b) => <button key={b.seq} className="ball-button" title={`Correct delivery #${b.seq}`} onClick={() => openCorrection(b.seq)}><BallDot value={b.wicket ? "W" : Object.values(b.extras).some(Boolean) ? "E" : b.runs} /></button>)}
           </div>
           <div className="hint" style={{ marginTop: 10 }}>Tap a ball to correct it · Extras: {inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty}</div>
           <div className="hint" style={{ marginTop: 4 }}>Wickets: {inn.fallOfWickets.length ? inn.fallOfWickets.map((f) => `${f.batter} ${f.runs}/${f.over}`).join(", ") : "None yet"}</div>
@@ -394,7 +401,7 @@ export function LiveScorerPage({ matchId }: Props) {
               <div className="card-title">{listening ? "Listening…" : "Tap to call the ball"}</div>
               <p className="hint">{voiceText ? `Heard: "${voiceText}"` : "Say: four, wide, no ball two runs, wicket bowled, chaar, vicket."}</p>
               {voiceCommand && <button className="btn btn-primary btn-sm" style={{ marginTop: 6 }} onClick={confirmVoice}>Confirm {voiceCommand.label}</button>}
-              {voiceError && <p className="error-text" style={{ marginTop: 6 }}>{voiceError}</p>}
+              {voiceError && <div style={{ marginTop: 6 }}><p className="error-text">{voiceError}</p><button className="btn btn-ghost btn-sm" onClick={captureVoice}>Try again</button><p className="hint">Noisy ground? Hold the phone closer and say just the call — "four", "wide", "viket".</p></div>}
             </div>
           </div>
           <div className="run-pad" style={{ opacity: locked || showWicket ? 0.45 : 1, pointerEvents: locked || showWicket || awaitingInnings ? "none" : "auto" }}>
@@ -432,6 +439,26 @@ export function LiveScorerPage({ matchId }: Props) {
             {voiceError && <p className="error-text" style={{ marginTop: 8 }}>{voiceError}</p>}
           </div>
 
+          <div className="inline-panel">
+            <div className="card-title">Private match notes</div>
+            <p className="hint">Only you can see these — never shown on the public scorecard.</p>
+            <textarea className="textarea" value={matchNotes} onChange={(e) => setMatchNotes(e.target.value)} placeholder="e.g. scored from the pavilion, rain break after 12 overs" />
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => store.setMatchNotes(match.id, matchNotes)}>Save notes</button>
+          </div>
+
+          <div className="inline-panel">
+            <div className="card-head"><h3 className="card-title">Substitute during match</h3><button className="btn btn-ghost btn-sm" onClick={() => setSubOpen((v) => !v)}>{subOpen ? "Close" : "Add substitute"}</button></div>
+            {subOpen && <div className="stack">
+              <div className="field"><label>Substitute name</label><input className="input" value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Player name" /></div>
+              <div className="field"><label>Substitute for</label><select className="select" value={subFor} onChange={(e) => setSubFor(e.target.value)}><option value="">Choose player…</option>{inn.batters.filter((b) => !b.substitute).map((b) => <option key={b.name}>{b.name}</option>)}</select></div>
+              <button className="btn btn-primary btn-sm" disabled={!subName.trim() || !subFor} onClick={() => {
+                store.appendEvent(match.id, { kind: "SUBSTITUTE", id: crypto.randomUUID(), seq: nextSeq(), innings: state.activeInnings as 1 | 2, name: subName.trim(), forPlayer: subFor, at: new Date().toISOString() });
+                setSubName(""); setSubFor(""); setSubOpen(false);
+              }}>Add & allow batting/bowling</button>
+              <p className="hint">The substitute can bat and bowl immediately. Recorded in the audit trail.</p>
+            </div>}
+          </div>
+
           <div className={`inline-panel ${overJustCompleted ? "over-complete" : ""}`}>
             <div className="card-title">{overJustCompleted ? "Over complete — choose the next bowler" : "Change bowler"}</div>
             <p className="hint">Auto-rotation sets a bowler at the end of each over. Override it here; the change is recorded in the match audit trail.</p>
@@ -442,6 +469,7 @@ export function LiveScorerPage({ matchId }: Props) {
               </select>
               <button className="btn btn-primary btn-sm" onClick={changeBowler} disabled={!nextBowler}>Set bowler</button>
               <span className="hint">Quota: {cfg.maxOversPerBowler} overs per bowler</span>
+              {nextBowler && nextBowler === inn.bowler && <span className="hint" style={{ color: "var(--warn)" }}>That is the current bowler — a different bowler is required at the end of an over.</span>}
             </div>
           </div>
 
