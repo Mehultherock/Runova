@@ -66,6 +66,23 @@ export const GULLY_PRESETS: GullyPreset[] = [
   { id: "leather", label: "Leather ball / standard", ballType: "Leather-ball", venueKind: "Ground", commonPlayer: false, lastManStanding: false, superOver: true, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 0 },
 ];
 
+/** Common ground rules that can be appended to a match's custom rules. */
+export const GROUND_RULES = [
+  { id: "wide-2", label: "Wide = 2 runs + 1 penalty", note: "Wide counts as 2 runs + 1 penalty" },
+  { id: "wide-1", label: "Wide = 1 run + 1 penalty", note: "Wide counts as 1 run + 1 penalty" },
+  { id: "nb-2", label: "No-ball = 2 runs + 1 penalty", note: "No-ball counts as 2 runs + 1 penalty" },
+  { id: "free-hit", label: "Free hit after a no-ball", note: "Free hit after no-ball" },
+  { id: "no-free-hit", label: "No free hit after a no-ball", note: "No free hit after no-ball" },
+  { id: "last-man", label: "Last Man Standing (last batter bats alone)", note: "Last Man Standing" },
+  { id: "common-player", label: "Common player can play for both teams", note: "Common player rule" },
+  { id: "super-over", label: "Super Over when scores are tied", note: "Super Over on tie" },
+  { id: "powerplay-2", label: "2-over powerplay", note: "Powerplay of 2 overs" },
+  { id: "no-powerplay", label: "No powerplay", note: "No powerplay restrictions" },
+  { id: "box", label: "Box / indoor cricket rules", note: "Box/indoor cricket" },
+  { id: "rubber", label: "Rubber ball match", note: "Rubber ball match" },
+  { id: "retire", label: "Retired hurt may return", note: "Retired hurt player may return" },
+] as const;
+
 export const DISMISSALS = [
   "bowled", "caught", "caught behind", "caught & bowled", "lbw", "run out",
   "stumped", "hit wicket", "retired hurt", "retired out", "obstructing the field", "timed out",

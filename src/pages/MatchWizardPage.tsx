@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Play } from "lucide-react";
 import { CoinToss3D } from "@/components/CoinToss3D";
 import { PlayerLookup } from "@/components/PlayerLookup";
 import { store, useRunovaData } from "@/data/store";
-import { allocateOvers, FORMATS, GULLY_PRESETS } from "@/domain/matchRules";
+import { allocateOvers, FORMATS, GROUND_RULES, GULLY_PRESETS } from "@/domain/matchRules";
 import { navigate } from "@/router";
 import type { MatchConfig, SquadPlayer } from "@/types";
 
@@ -51,6 +51,25 @@ export function MatchWizardPage() {
   const [presetId, setPresetId] = useState("");
   const [venueKind, setVenueKind] = useState("");
   const [templateName, setTemplateName] = useState("");
+  const applyGroundRule = (id: string) => {
+    const rule = GROUND_RULES.find((r) => r.id === id);
+    if (!rule) return;
+    setHouseNotes((current) => current.split("; ").map((s) => s.trim()).filter(Boolean).includes(rule.note)
+      ? current : [current.trim(), rule.note].filter(Boolean).join("; "));
+    if (id === "wide-2") setWideRuns(2);
+    if (id === "wide-1") setWideRuns(1);
+    if (id === "nb-2") setNoBallRuns(2);
+    if (id === "free-hit") setFreeHitEnabled(true);
+    if (id === "no-free-hit") setFreeHitEnabled(false);
+    if (id === "last-man") setLastManStanding(true);
+    if (id === "common-player") setCommonPlayer(true);
+    if (id === "super-over") setSuperOver(true);
+    if (id === "powerplay-2") setPowerplayOverride(2);
+    if (id === "no-powerplay") setPowerplayOverride(0);
+    if (id === "box") { setVenueKind("Box / indoor"); setBallType("Tennis-ball"); }
+    if (id === "rubber") setBallType("Rubber-ball");
+    setError(`${rule.label} added to ground rules.`);
+  };
   const applyPreset = (id: string) => {
     setPresetId(id);
     const p = GULLY_PRESETS.find((x) => x.id === id);
@@ -257,12 +276,20 @@ export function MatchWizardPage() {
             <div className="field" style={{ gridColumn: "1 / -1" }}>
               <label>House rules</label>
               <div className="chip-row">
-                <button className={`chip ${commonPlayer ? "active" : ""}`} onClick={() => setCommonPlayer((v) => !v)}>Common player</button>
-                <button className={`chip ${lastManStanding ? "active" : ""}`} onClick={() => setLastManStanding((v) => !v)}>Last Man Standing</button>
-                <button className={`chip ${superOver ? "active" : ""}`} onClick={() => setSuperOver((v) => !v)}>Super Over on tie</button>
-                <button className={`chip ${freeHitEnabled ? "active" : ""}`} onClick={() => setFreeHitEnabled((v) => !v)}>Free hit after no-ball</button>
+                <button className={`chip ${commonPlayer ? "active" : ""}`} onClick={() => setCommonPlayer((v) => !v)}>{commonPlayer ? "✓" : "○"} Common player</button>
+                <button className={`chip ${lastManStanding ? "active" : ""}`} onClick={() => setLastManStanding((v) => !v)}>{lastManStanding ? "✓" : "○"} Last Man Standing</button>
+                <button className={`chip ${superOver ? "active" : ""}`} onClick={() => setSuperOver((v) => !v)}>{superOver ? "✓" : "○"} Super Over on tie</button>
+                <button className={`chip ${freeHitEnabled ? "active" : ""}`} onClick={() => setFreeHitEnabled((v) => !v)}>{freeHitEnabled ? "✓" : "○"} Free hit after no-ball</button>
               </div>
-              <span className="hint">Common player: add the same player to both squads below. Retire Hurt and other ball types are available while scoring.</span>
+              <span className="hint">Tap to toggle. Common player: add the same player to both squads below.</span>
+              <div className="field" style={{ marginTop: 10 }}>
+                <label>Custom ground rules — pick from common rules</label>
+                <select className="select" value="" onChange={(e) => { if (e.target.value) applyGroundRule(e.target.value); }}>
+                  <option value="">Add a ground rule…</option>
+                  {GROUND_RULES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                </select>
+                <span className="hint">Selected rules are applied above and written into the match's ground-rule notes.</span>
+              </div>
             </div>
             <div className="field" style={{ gridColumn: "1 / -1" }}><label>Custom ground rules (optional)</label><input className="input" value={houseNotes} onChange={(e) => setHouseNotes(e.target.value)} placeholder="e.g. tennis ball, 2 runs per wide, last man bats" /></div>
             <div className="field" style={{ gridColumn: "1 / -1" }}>
