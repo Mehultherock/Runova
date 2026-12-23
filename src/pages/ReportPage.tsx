@@ -40,7 +40,9 @@ export function ReportPage({ matchId }: { matchId: string }) {
             <div><span>{cfg.teamA.name}</span><strong className="num">{state.innings[0].runs}/{state.innings[0].wickets}</strong><small>{Math.floor(state.innings[0].legalBalls / 6)}.{state.innings[0].legalBalls % 6} ov · RR {rate(state.innings[0].runs, state.innings[0].legalBalls)}</small></div>
             <div><span>{cfg.teamB.name}</span><strong className="num">{state.innings[1].runs}/{state.innings[1].wickets}</strong><small>{Math.floor(state.innings[1].legalBalls / 6)}.{state.innings[1].legalBalls % 6} ov · RR {rate(state.innings[1].runs, state.innings[1].legalBalls)}</small></div>
           </div>
-          <p className="report-note">Toss: {(state.firstBatting === "A" ? cfg.teamA.name : cfg.teamB.name)} won the toss and chose to {cfg.tossDecision}. Powerplay {cfg.powerplayOvers} overs · Bowler quota {cfg.maxOversPerBowler} overs · {cfg.tournamentName ?? "Non-tournament match"}.</p>
+          <p className="report-note">Toss: {(state.firstBatting === "A" ? cfg.teamA.name : cfg.teamB.name)} won the toss and chose to {cfg.tossDecision}. Powerplay {cfg.powerplayOvers} overs · Bowler quota {cfg.maxOversPerBowler} overs · {cfg.tournamentName ?? "Non-tournament match"}. Free hit after no-ball is always on.</p>
+          {cfg.houseRules && <p className="report-note">Ground rules: {cfg.houseRules}</p>}
+          {(cfg.commonPlayer || cfg.lastManStanding || cfg.superOver) && <p className="report-note">House rules: {[cfg.commonPlayer && "Common player", cfg.lastManStanding && "Last Man Standing", cfg.superOver && "Super Over on tie"].filter(Boolean).join(" · ")}</p>}
         </section>
 
         {[1, 2].map((n) => {

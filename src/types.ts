@@ -151,7 +151,6 @@ export interface MatchConfig {
   commonPlayer?: boolean;
   lastManStanding?: boolean;
   superOver?: boolean;
-  freeHitEnabled?: boolean;
   wideRuns?: number;
   noBallRuns?: number;
   houseRules?: string;

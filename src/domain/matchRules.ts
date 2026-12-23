@@ -50,7 +50,6 @@ export interface GullyPreset {
   commonPlayer: boolean;
   lastManStanding: boolean;
   superOver: boolean;
-  freeHitEnabled: boolean;
   wideRuns: number;
   noBallRuns: number;
   powerplayOvers: number;
@@ -58,12 +57,12 @@ export interface GullyPreset {
 
 /** One-tap local cricket modes. Selecting a preset fills the loose rule fields. */
 export const GULLY_PRESETS: GullyPreset[] = [
-  { id: "street-tennis", label: "Street / tennis ball", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
-  { id: "rubber-ball", label: "Rubber ball cricket", ballType: "Rubber-ball", venueKind: "Ground / park", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
-  { id: "box-indoor", label: "Box / indoor cricket", ballType: "Tennis-ball", venueKind: "Box / indoor", commonPlayer: false, lastManStanding: false, superOver: false, freeHitEnabled: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 1 },
-  { id: "last-man", label: "Last Man Standing", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: true, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
-  { id: "common-player", label: "Common player rule", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
-  { id: "leather", label: "Leather ball / standard", ballType: "Leather-ball", venueKind: "Ground", commonPlayer: false, lastManStanding: false, superOver: true, freeHitEnabled: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 0 },
+  { id: "street-tennis", label: "Street / tennis ball", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "rubber-ball", label: "Rubber ball cricket", ballType: "Rubber-ball", venueKind: "Ground / park", commonPlayer: true, lastManStanding: false, superOver: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "box-indoor", label: "Box / indoor cricket", ballType: "Tennis-ball", venueKind: "Box / indoor", commonPlayer: false, lastManStanding: false, superOver: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 1 },
+  { id: "last-man", label: "Last Man Standing", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: true, superOver: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "common-player", label: "Common player rule", ballType: "Tennis-ball", venueKind: "Street / ground", commonPlayer: true, lastManStanding: false, superOver: false, wideRuns: 1, noBallRuns: 1, powerplayOvers: 2 },
+  { id: "leather", label: "Leather ball / standard", ballType: "Leather-ball", venueKind: "Ground", commonPlayer: false, lastManStanding: false, superOver: true, wideRuns: 1, noBallRuns: 1, powerplayOvers: 0 },
 ];
 
 /** Common ground rules that can be appended to a match's custom rules. */
@@ -71,8 +70,6 @@ export const GROUND_RULES = [
   { id: "wide-2", label: "Wide = 2 runs + 1 penalty", note: "Wide counts as 2 runs + 1 penalty" },
   { id: "wide-1", label: "Wide = 1 run + 1 penalty", note: "Wide counts as 1 run + 1 penalty" },
   { id: "nb-2", label: "No-ball = 2 runs + 1 penalty", note: "No-ball counts as 2 runs + 1 penalty" },
-  { id: "free-hit", label: "Free hit after a no-ball", note: "Free hit after no-ball" },
-  { id: "no-free-hit", label: "No free hit after a no-ball", note: "No free hit after no-ball" },
   { id: "last-man", label: "Last Man Standing (last batter bats alone)", note: "Last Man Standing" },
   { id: "common-player", label: "Common player can play for both teams", note: "Common player rule" },
   { id: "super-over", label: "Super Over when scores are tied", note: "Super Over on tie" },

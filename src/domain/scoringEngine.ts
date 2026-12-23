@@ -375,7 +375,8 @@ export function replayMatchEvents(config: MatchConfig, events: MatchEvent[]): Ma
     inn.allBalls.push(record);
     inn.recentBalls = [...inn.recentBalls, record].slice(-12);
 
-    state.freeHit = extras.noBalls > 0 && (config.freeHitEnabled ?? true);
+    // Free hit is compulsory after every no-ball — not a configurable option.
+    state.freeHit = extras.noBalls > 0;
 
     if (inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
       const prevStriker = inn.striker;

@@ -43,10 +43,10 @@ export function MatchWizardPage() {
   const [commonPlayer, setCommonPlayer] = useState(false);
   const [lastManStanding, setLastManStanding] = useState(false);
   const [superOver, setSuperOver] = useState(false);
-  const [freeHitEnabled, setFreeHitEnabled] = useState(true);
   const [wideRuns, setWideRuns] = useState(1);
   const [noBallRuns, setNoBallRuns] = useState(1);
   const [powerplayOverride, setPowerplayOverride] = useState(0);
+  const [bowlerQuotaOverride, setBowlerQuotaOverride] = useState(0);
   const [houseNotes, setHouseNotes] = useState("");
   const [presetId, setPresetId] = useState("");
   const [venueKind, setVenueKind] = useState("");
@@ -59,8 +59,6 @@ export function MatchWizardPage() {
     if (id === "wide-2") setWideRuns(2);
     if (id === "wide-1") setWideRuns(1);
     if (id === "nb-2") setNoBallRuns(2);
-    if (id === "free-hit") setFreeHitEnabled(true);
-    if (id === "no-free-hit") setFreeHitEnabled(false);
     if (id === "last-man") setLastManStanding(true);
     if (id === "common-player") setCommonPlayer(true);
     if (id === "super-over") setSuperOver(true);
@@ -70,6 +68,19 @@ export function MatchWizardPage() {
     if (id === "rubber") setBallType("Rubber-ball");
     setError(`${rule.label} added to ground rules.`);
   };
+  const applyTournamentRules = (id: string) => {
+    const tournament = data.tournaments.find((t) => t.id === id);
+    const preset = tournament?.rulePreset;
+    setTournamentId(id);
+    if (!preset) return;
+    setPowerplayOverride(preset.powerplay ?? 0);
+    setWideRuns(preset.wideRuns ?? 1);
+    setNoBallRuns(preset.noBallRuns ?? 1);
+    setBowlerQuotaOverride(preset.bowlerQuota ?? 0);
+    setHouseNotes(`Tournament rules · powerplay ${preset.powerplay ?? "auto"} · ${preset.wideRuns ?? 1} run wide · ${preset.noBallRuns ?? 1} run no-ball${preset.dls ? " · DLS" : ""}`);
+    setError("Tournament ground rules applied to this match.");
+  };
+
   const applyPreset = (id: string) => {
     setPresetId(id);
     const p = GULLY_PRESETS.find((x) => x.id === id);
@@ -79,7 +90,6 @@ export function MatchWizardPage() {
     setCommonPlayer(p.commonPlayer);
     setLastManStanding(p.lastManStanding);
     setSuperOver(p.superOver);
-    setFreeHitEnabled(p.freeHitEnabled);
     setWideRuns(p.wideRuns);
     setNoBallRuns(p.noBallRuns);
     setPowerplayOverride(p.powerplayOvers);
@@ -188,8 +198,8 @@ export function MatchWizardPage() {
       tournamentName: format === "Tournament" ? tournament?.name : undefined,
       overs, ballType,
       powerplayOvers: powerplayOverride > 0 ? Math.min(powerplayOverride, overs) : Math.min(allocA.powerplayOvers, allocB.powerplayOvers),
-      maxOversPerBowler: Math.min(allocA.maxOversPerBowler, allocB.maxOversPerBowler),
-      commonPlayer, lastManStanding, superOver, freeHitEnabled,
+      maxOversPerBowler: bowlerQuotaOverride > 0 ? Math.min(bowlerQuotaOverride, allocA.maxOversPerBowler, allocB.maxOversPerBowler) : Math.min(allocA.maxOversPerBowler, allocB.maxOversPerBowler),
+      commonPlayer, lastManStanding, superOver,
       wideRuns: Math.max(0, wideRuns), noBallRuns: Math.max(0, noBallRuns),
       houseRules: houseNotes.trim() || undefined,
       presetId: presetId || undefined, venueKind: venueKind || undefined,
@@ -217,8 +227,8 @@ export function MatchWizardPage() {
     const c = t.config;
     setTitle(c.title); setFormat(c.format); setDate(c.date); setTime(c.time); setVenue(c.venue); setRegion(c.region);
     setOvers(c.overs); setBallType(c.ballType); setCommonPlayer(!!c.commonPlayer); setLastManStanding(!!c.lastManStanding);
-    setSuperOver(!!c.superOver); setFreeHitEnabled(c.freeHitEnabled !== false); setWideRuns(c.wideRuns ?? 1); setNoBallRuns(c.noBallRuns ?? 1);
-    setPowerplayOverride(c.powerplayOvers ?? 0); setHouseNotes(c.houseRules ?? ""); setPresetId(c.presetId ?? ""); setVenueKind(c.venueKind ?? "");
+    setSuperOver(!!c.superOver); setWideRuns(c.wideRuns ?? 1); setNoBallRuns(c.noBallRuns ?? 1);
+    setPowerplayOverride(c.powerplayOvers ?? 0); setBowlerQuotaOverride(c.maxOversPerBowler ?? 0); setHouseNotes(c.houseRules ?? ""); setPresetId(c.presetId ?? ""); setVenueKind(c.venueKind ?? "");
     setTeamAId(c.teamA.teamId ?? ""); setTeamBId(c.teamB.teamId ?? "");
     setSquads({ A: c.teamA.players.map((p) => ({ playerId: p.playerId, name: p.name })), B: c.teamB.players.map((p) => ({ playerId: p.playerId, name: p.name })) });
     setError("Template loaded — check teams and players before starting.");
@@ -279,7 +289,6 @@ export function MatchWizardPage() {
                 <button className={`chip ${commonPlayer ? "active" : ""}`} onClick={() => setCommonPlayer((v) => !v)}>{commonPlayer ? "✓" : "○"} Common player</button>
                 <button className={`chip ${lastManStanding ? "active" : ""}`} onClick={() => setLastManStanding((v) => !v)}>{lastManStanding ? "✓" : "○"} Last Man Standing</button>
                 <button className={`chip ${superOver ? "active" : ""}`} onClick={() => setSuperOver((v) => !v)}>{superOver ? "✓" : "○"} Super Over on tie</button>
-                <button className={`chip ${freeHitEnabled ? "active" : ""}`} onClick={() => setFreeHitEnabled((v) => !v)}>{freeHitEnabled ? "✓" : "○"} Free hit after no-ball</button>
               </div>
               <span className="hint">Tap to toggle. Common player: add the same player to both squads below.</span>
               <div className="field" style={{ marginTop: 10 }}>
@@ -288,10 +297,10 @@ export function MatchWizardPage() {
                   <option value="">Add a ground rule…</option>
                   {GROUND_RULES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </select>
-                <span className="hint">Selected rules are applied above and written into the match's ground-rule notes.</span>
+                <span className="hint">Selected rules are applied above and written into the match's ground-rule notes. Free hit after a no-ball is always on.</span>
+                {houseNotes && <p className="hint" style={{ marginTop: 6 }}><b>Ground rules:</b> {houseNotes}</p>}
               </div>
             </div>
-            <div className="field" style={{ gridColumn: "1 / -1" }}><label>Custom ground rules (optional)</label><input className="input" value={houseNotes} onChange={(e) => setHouseNotes(e.target.value)} placeholder="e.g. tennis ball, 2 runs per wide, last man bats" /></div>
             <div className="field" style={{ gridColumn: "1 / -1" }}>
               <label>Match templates</label>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -317,7 +326,7 @@ export function MatchWizardPage() {
             {format === "Tournament" && (
               <div className="field" style={{ gridColumn: "1 / -1" }}>
                 <label>Tournament *</label>
-                <select className="select" value={tournamentId} onChange={(e) => setTournamentId(e.target.value)}>
+                <select className="select" value={tournamentId} onChange={(e) => applyTournamentRules(e.target.value)}>
                   <option value="">Select a tournament you created</option>
                   {data.tournaments.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.format}</option>)}
                 </select>

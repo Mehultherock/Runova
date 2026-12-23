@@ -5,6 +5,7 @@ import { ShareCardModal } from "@/components/ShareCardModal";
 import { motmCard, scorecardCard, whatsappShareUrl } from "@/lib/shareCards";
 import { copyText, shareLink } from "@/lib/sharing";
 import { matchHighlights } from "@/domain/insights";
+import { GULLY_PRESETS } from "@/domain/matchRules";
 import { matchAwards } from "@/domain/matchAwards";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
@@ -124,6 +125,22 @@ export function MatchCentrePage({ matchId }: Props) {
           <button className="btn btn-primary" onClick={publish} disabled={published}><UserRoundCheck size={15} /> {published ? "Published to passports" : "Publish to passports"}</button>
         </div>
       </div>
+
+      {(cfg.houseRules || cfg.presetId || cfg.commonPlayer || cfg.lastManStanding || cfg.superOver || cfg.venueKind) && <div className="card card-pad" style={{ marginBottom: 18 }}>
+        <div className="card-head"><h3 className="card-title">Ground rules</h3><span className="badge">Match + tournament</span></div>
+        <div className="chip-row">
+          {cfg.presetId && <span className="chip">Mode: {GULLY_PRESETS.find((p) => p.id === cfg.presetId)?.label ?? cfg.presetId}</span>}
+          {cfg.ballType && <span className="chip">{cfg.ballType}</span>}
+          {cfg.venueKind && <span className="chip">{cfg.venueKind}</span>}
+          {cfg.commonPlayer && <span className="chip">Common player</span>}
+          {cfg.lastManStanding && <span className="chip">Last Man Standing</span>}
+          {cfg.superOver && <span className="chip">Super Over on tie</span>}
+          <span className="chip">Free hit after no-ball · always on</span>
+          {cfg.maxOversPerBowler > 0 && <span className="chip">{cfg.maxOversPerBowler} overs/bowler</span>}
+          {cfg.powerplayOvers > 0 && <span className="chip">{cfg.powerplayOvers}-over powerplay</span>}
+        </div>
+        {cfg.houseRules && <p className="hint" style={{ marginTop: 8 }}>{cfg.houseRules}</p>}
+      </div>}
 
       {!match.createdBy && <div className="card card-pad" style={{ marginBottom: 18 }}>
         <div className="card-head"><h3 className="card-title">Guest match</h3><span className="badge">Not claimed</span></div>
