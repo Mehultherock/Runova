@@ -84,6 +84,14 @@ export async function signInWithFirebaseEmail(email: string, password: string, r
   return toCurrentUser(credential.user);
 }
 
+export async function currentFirebaseIdToken(): Promise<string | null> {
+  if (!firebaseConfigured) return null;
+  try {
+    const { auth } = await initialize();
+    return auth.currentUser ? auth.currentUser.getIdToken() : null;
+  } catch { return null; }
+}
+
 export async function sendPasswordReset(email: string): Promise<void> {
   const { auth, sdk } = await initialize();
   await sdk.sendPasswordResetEmail(auth, email.trim());

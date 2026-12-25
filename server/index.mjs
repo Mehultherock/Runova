@@ -1,5 +1,5 @@
 import http from "node:http";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createVerify, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { all, one, run, initDb, backend } from "./db.mjs";
 
 const parsedPort = Number(process.env.PORT);
@@ -69,11 +69,57 @@ async function issueToken(accountId) {
   return token;
 }
 
+const FIREBASE_PROJECT = process.env.FIREBASE_PROJECT_ID || "runova-8d468";
+const FIREBASE_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+let certsCache = { certs: {}, expires: 0 };
+async function firebaseCerts() {
+  if (Date.now() < certsCache.expires) return certsCache.certs;
+  const response = await fetch(FIREBASE_CERTS_URL);
+  if (!response.ok) throw new Error("Could not load Firebase signing certificates.");
+  const certs = await response.json();
+  const maxAge = Number((response.headers.get("cache-control")?.match(/max-age=(\d+)/) ?? [])[1] ?? 3600);
+  certsCache = { certs, expires: Date.now() + Math.max(60, maxAge) * 1000 };
+  return certs;
+}
+async function verifyFirebaseIdToken(token) {
+  const parts = String(token ?? "").split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], "base64url").toString());
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
+    const cert = (await firebaseCerts())[header.kid];
+    if (!cert) return null;
+    const verifier = createVerify("RSA-SHA256");
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    if (!verifier.verify(cert, Buffer.from(parts[2], "base64url"))) return null;
+    if (payload.aud !== FIREBASE_PROJECT) return null;
+    if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT}`) return null;
+    if (Number(payload.exp) * 1000 <= Date.now()) return null;
+    return payload;
+  } catch { return null; }
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") return json(res, 204, {});
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
   const route = url.pathname;
   try {
+    if (route === "/api/auth/firebase" && req.method === "POST") {
+      const b = await readBody(req);
+      const payload = await verifyFirebaseIdToken(b.idToken);
+      if (!payload?.sub) return json(res, 401, { error: "Firebase session is invalid or expired. Sign in again." });
+      const uid = String(payload.sub);
+      const name = String(b.name || payload.name || payload.email?.split("@")[0] || "Player").slice(0, 80);
+      const phone = String(b.phone || payload.phone_number || "").slice(0, 30);
+      const email = payload.email || null;
+      const signUpNo = `RNV-G${uid.slice(0, 5).toUpperCase()}`;
+      await run("INSERT INTO accounts (id,name,phone,email,sign_up_no,password_hash,roles,under18,created_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING",
+        [uid, name, phone, email, signUpNo, null, '["Player"]', false, new Date().toISOString()]);
+      const account = await one("SELECT * FROM accounts WHERE id = ?", [uid]);
+      const token = await issueToken(uid);
+      return json(res, 200, { token, account: accountView(account) });
+    }
+
     if (route === "/api/health") return json(res, 200, { ok: true, backend, ai: !!process.env.GEMINI_API_KEY, maxAccounts: backend === "postgres" ? "10M+ with partitioning" : "local development" });
 
     if (route === "/api/auth/register" && req.method === "POST") {

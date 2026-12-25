@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { requestOtp, verifyOtp } from "@/domain/verification";
 import { firebaseConfigured } from "@/lib/firebaseConfig";
-import { saveAccount } from "@/lib/firebase";
+import { currentFirebaseIdToken, saveAccount } from "@/lib/firebase";
 import { api } from "@/lib/api";
 import type {
   Account, Announcement, AvailabilitySlot, CurrentUser, DefaultXI, FinanceEntry, Goal, ID, Invitation,
@@ -593,6 +593,19 @@ export const accountStore = {
       try { localStorage.setItem("runova.guest.pending", "1"); } catch { /* memory */ }
     }
     store.setAccount(account.id);
+
+    // Exchange the real Firebase ID token for a RUNOVA API session so this
+    // account's data is persisted to the server and public share links work.
+    try {
+      const idToken = await currentFirebaseIdToken();
+      if (idToken) {
+        const session = await api.request<{ token: string }>("/auth/firebase", {
+          method: "POST", body: { idToken, name: account.name, phone: account.phone }, auth: false,
+        });
+        api.setToken(session.token);
+        void store.pushNow();
+      }
+    } catch { /* retry on next sync */ }
 
     // Every Firebase account needs a linked player passport so /profile shows
     // that user's real records instead of the empty state.

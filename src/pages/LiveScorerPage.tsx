@@ -211,6 +211,7 @@ export function LiveScorerPage({ matchId }: Props) {
   };
   const flashNotice = (message: string) => { setShareNotice(message); window.setTimeout(() => setShareNotice(""), 2600); };
   const shareLive = async () => {
+    void store.pushNow();
     const url = `${window.location.origin}${window.location.pathname}#/p/match/${match.id}`;
     flashNotice(await shareLink({ title: `${cfg.title} — live score`, text: `Watch ${cfg.title} live on RUNOVA`, url }));
   };
