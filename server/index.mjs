@@ -47,6 +47,7 @@ function json(res, status, body) {
     "Content-Type": "application/json; charset=utf-8", "Content-Length": Buffer.byteLength(payload),
     "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Cache-Control": "no-store",
   });
   res.end(payload);
 }

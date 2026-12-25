@@ -38,7 +38,7 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
     let alive = true;
     const load = (first: boolean) => {
       if (first) setLoading(true);
-      void api.request<{ match: Match; updatedAt?: string }>(`/public/match/${encodeURIComponent(matchId)}`, { auth: false })
+      void api.request<{ match: Match; updatedAt?: string }>(`/public/match/${encodeURIComponent(matchId)}?t=${Date.now()}`, { auth: false })
         .then((result) => {
           if (!alive) return;
           setRemote(result.match);
@@ -134,7 +134,7 @@ export function PublicTournamentPage({ tournamentId }: { tournamentId: string })
   useEffect(() => {
     let alive = true;
     const load = () => {
-      void api.request<{ tournament: PublicTournament }>(`/public/tournament/${encodeURIComponent(tournamentId)}`, { auth: false })
+      void api.request<{ tournament: PublicTournament }>(`/public/tournament/${encodeURIComponent(tournamentId)}?t=${Date.now()}`, { auth: false })
         .then((r) => { if (alive) { setSnap(r.tournament); setMissing(false); } })
         .catch(() => { if (alive) setMissing(true); });
     };
