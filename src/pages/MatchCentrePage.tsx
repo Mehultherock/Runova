@@ -6,6 +6,7 @@ import { motmCard, scorecardCard, whatsappShareUrl } from "@/lib/shareCards";
 import { copyText, shareLink } from "@/lib/sharing";
 import { matchHighlights } from "@/domain/insights";
 import { GULLY_PRESETS } from "@/domain/matchRules";
+import { superOverFinalResult } from "@/domain/superOver";
 import { matchAwards } from "@/domain/matchAwards";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
@@ -141,6 +142,23 @@ export function MatchCentrePage({ matchId }: Props) {
         </div>
         {cfg.houseRules && <p className="hint" style={{ marginTop: 8 }}>{cfg.houseRules}</p>}
       </div>}
+
+      {(() => {
+        const parent = match.parentMatchId ? data.matches.find((m) => m.id === match.parentMatchId) : null;
+        const superKids = data.matches.filter((m) => m.parentMatchId === match.id);
+        if (!parent && superKids.length === 0) return null;
+        return <div className="card card-pad" style={{ marginBottom: 18 }}>
+          <div className="card-head"><h3 className="card-title">Linked match</h3><span className="badge badge-lime">Super Over</span></div>
+          {parent && <p className="hint">This is the Super Over of <b>{parent.config.title}</b>. <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/matches/${parent.id}`)}>Open original match</button></p>}
+          {superKids.map((kid) => {
+            const s = replayMatchEvents(kid.config, kid.events);
+            return <div className="list-row" key={kid.id}>
+              <div className="row-main"><div className="row-title">{kid.config.title}</div><div className="hint">{kid.status === "completed" ? superOverFinalResult(cfg, s) : "Super Over in progress"}</div></div>
+              <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/matches/${kid.id}/score`)}>Open Super Over</button>
+            </div>;
+          })}
+        </div>;
+      })()}
 
       {!match.createdBy && <div className="card card-pad" style={{ marginBottom: 18 }}>
         <div className="card-head"><h3 className="card-title">Guest match</h3><span className="badge">Not claimed</span></div>

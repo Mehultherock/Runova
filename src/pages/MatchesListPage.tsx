@@ -22,7 +22,7 @@ export function MatchesListPage() {
           return (
             <div className="list-row" key={m.id}>
               <div className="avatar">M</div>
-              <div className="row-main"><div className="row-title">{m.config.title}</div><div className="row-sub">{m.config.date} · {first} · {m.config.format} · {m.config.overs} ov · {s.result ?? (m.status === "live" ? "Live" : m.status)}</div></div>
+              <div className="row-main"><div className="row-title">{m.config.title} {m.parentMatchId && <span className="badge badge-lime">Super Over · linked</span>}</div><div className="row-sub">{m.config.date} · {first} · {m.config.format} · {m.config.overs} ov · {s.result ?? (m.status === "live" ? "Live" : m.status)}</div></div>
               <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/matches/${m.id}/score`)}>Score</button>
               <button className="btn btn-ghost btn-sm" onClick={() => navigate(`/matches/${m.id}`)}>Centre</button>
               <button className="icon-btn" style={{ borderColor: "var(--border)", color: "var(--text-muted)", background: "transparent" }} title="Delete match" onClick={() => { if (confirm("Delete this match and its event history?")) store.removeMatch(m.id); }}><Trash2 size={14} /></button>

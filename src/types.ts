@@ -188,7 +188,7 @@ export type MatchEvent =
   | { kind: "BATTER_RESUME"; id: ID; seq: number; innings: 1 | 2; batter: string; at: string }
   | { kind: "SUBSTITUTE"; id: ID; seq: number; innings: 1 | 2; name: string; forPlayer: string; at: string }
   | { kind: "MATCH_END"; id: ID; seq: number; at: string };
-export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; claimedBy?: ID; quickMatch?: boolean; summary?: string; notes?: string }
+export interface Match { id: ID; config: MatchConfig; events: MatchEvent[]; status: "setup" | "live" | "completed" | "abandoned"; createdAt: string; createdBy?: ID; claimedBy?: ID; quickMatch?: boolean; summary?: string; notes?: string; parentMatchId?: ID }
 export interface Goal { id: ID; title: string; target: number; current: number; at: string }
 export interface FinanceEntry { id: ID; type: "income" | "expense"; title: string; amount: number; paidBy: string; paid: boolean; at: string }
 

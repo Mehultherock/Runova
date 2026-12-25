@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { pendingSync, store } from "@/data/store";
+import { consumeMergeNotice, pendingSync, store } from "@/data/store";
 
 export type SyncStatus = "synced" | "syncing" | "offline";
 
@@ -39,4 +39,19 @@ export function useSyncStatus(): SyncStatus {
   }, [syncNow]);
 
   return status;
+}
+
+/** Non-blocking notice shown when offline edits from multiple devices were merged. */
+export function useMergeNotice(): boolean {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const onMerged = () => {
+      if (!consumeMergeNotice()) return;
+      setVisible(true);
+      window.setTimeout(() => setVisible(false), 6000);
+    };
+    window.addEventListener("runova:merged", onMerged);
+    return () => window.removeEventListener("runova:merged", onMerged);
+  }, []);
+  return visible;
 }

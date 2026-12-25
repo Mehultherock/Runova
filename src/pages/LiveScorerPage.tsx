@@ -11,6 +11,7 @@ import { pendingSync, store, useRunovaData, userStore } from "@/data/store";
 import { canScoreTeam, rolesForPlayer } from "@/domain/team";
 import { publishMatchToPassports } from "@/domain/publish";
 import { matchSummary } from "@/lib/ai";
+import { superOverFinalResult } from "@/domain/superOver";
 import { scorecardCard, shareImage } from "@/lib/shareCards";
 import { downloadCard, shareLink } from "@/lib/sharing";
 import { DISMISSALS } from "@/domain/matchRules";
@@ -216,10 +217,11 @@ export function LiveScorerPage({ matchId }: Props) {
   const saveMatch = () => flashNotice(downloadCard(scorecardCard(cfg, state), `${cfg.title.replace(/[^\w-]+/g, "-")}-scorecard.png`));
   const startSuperOver = () => {
     const superConfig: MatchConfig = {
-      ...cfg, title: `${cfg.title} — Super Over`, overs: 1, powerplayOvers: 0,
+      ...cfg, title: `Super Over of ${cfg.title}`, overs: 1, powerplayOvers: 0,
       maxOversPerBowler: 1, superOver: false, tournamentId: undefined,
     };
     const created: Match = store.addMatch(superConfig);
+    store.linkMatchParent(created.id, match.id);
     navigate(`/matches/${created.id}/score`);
   };
 
@@ -271,6 +273,10 @@ export function LiveScorerPage({ matchId }: Props) {
 
   return (
     <>
+      {!userStore.get() && <div className="guest-banner" style={{ width: "100%" }}>
+        <span>Scoring as Guest — Login later to save this match to your profile</span>
+        <button className="btn btn-ghost btn-sm" onClick={() => navigate("/auth")}>Login</button>
+      </div>}
       {flash && <div className={`boundary-banner ${flash === "SIX!" ? "six" : flash === "WICKET!" ? "wicket" : ""}`}>{flash}</div>}
       {allOut && <div className="all-out-banner">
         <span className="badge" style={{ background: "var(--live)", color: "#fff" }}>ALL OUT</span>
@@ -301,6 +307,14 @@ export function LiveScorerPage({ matchId }: Props) {
         <span className="badge badge-lime">Match complete</span>
         <h2 className="match-end-result">{state.result}</h2>
         <p className="page-sub">{cfg.title} · {cfg.format} · {cfg.venue}</p>
+        {match.parentMatchId && (() => {
+          const parent = matches.find((m) => m.id === match.parentMatchId);
+          return parent ? <div className="inline-panel" style={{ maxWidth: 620, margin: "14px auto", textAlign: "left" }}>
+            <div className="card-title">Final result · linked to original match</div>
+            <p className="hint num">{superOverFinalResult(parent.config, state)}</p>
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => navigate(`/matches/${parent.id}`)}>View original match · {parent.config.title}</button>
+          </div> : null;
+        })()}
         {match.summary && <div className="card card-pad" style={{ maxWidth: 620, margin: "16px auto", textAlign: "left" }}>
           <div className="card-head"><h3 className="card-title">AI match summary</h3><span className="badge badge-lime">Grounded</span></div>
           <p className="hint" style={{ whiteSpace: "pre-line", fontSize: 13 }}>{match.summary}</p>

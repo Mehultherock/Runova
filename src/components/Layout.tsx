@@ -1,5 +1,5 @@
 import { Cloud, CloudOff, Home, MoreHorizontal, RefreshCw, Search, ShoppingBag, Zap } from "lucide-react";
-import { useSyncStatus } from "@/lib/sync";
+import { useMergeNotice, useSyncStatus } from "@/lib/sync";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MoreVertical, LogOut, Settings2, UserRound } from "lucide-react";
 import { navigate } from "@/router";
@@ -53,6 +53,7 @@ function AccountMenu() {
 
 export function Layout({ path, children }: Props) {
   const sync = useSyncStatus();
+  const mergedNotice = useMergeNotice();
   return (
     <div className="shell">
       <header className="topbar">
@@ -107,7 +108,8 @@ export function Layout({ path, children }: Props) {
       </nav>
 
       <main className="main" tabIndex={-1}>
-        {!userStore.get() && <div className="guest-banner"><span>Scoring as guest — matches stay on this device until you sign in.</span><button className="btn btn-ghost btn-sm" onClick={() => navigate("/auth")}>Sign in to save to profile</button></div>}
+        {mergedNotice && <div className="guest-banner" style={{ width: "min(1180px, 100% - 40px)" }}>Some offline changes were merged automatically</div>}
+        {!userStore.get() && !/^\/matches\/[^/]+\/score$/.test(path) && <div className="guest-banner"><span>Scoring as guest — matches stay on this device until you sign in.</span><button className="btn btn-ghost btn-sm" onClick={() => navigate("/auth")}>Sign in to save to profile</button></div>}
         {path === "/" ? <div className="home-bleed">{children}</div> : <div className="container">{children}</div>}
       </main>
 

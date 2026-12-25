@@ -48,7 +48,7 @@ export function PublicScorecardPage({ matchId }: { matchId: string }) {
         .finally(() => { if (alive && first) setLoading(false); });
     };
     load(true);
-    const timer = window.setInterval(() => load(false), 12_000);
+    const timer = window.setInterval(() => load(false), 5_000);
     const refresh = () => { if (document.visibilityState === "visible") load(false); };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);

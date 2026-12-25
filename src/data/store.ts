@@ -75,6 +75,14 @@ const newMember = (playerId: ID, roles: TeamRole[] = ["Player"]): TeamMember => 
   playerId, roles, status: "active", joinedAt: new Date().toISOString(), present: 0, total: 0,
 });
 
+let mergeConflicts = 0;
+/** True once when two devices' offline edits were merged automatically. */
+export function consumeMergeNotice(): boolean {
+  const found = mergeConflicts > 0;
+  mergeConflicts = 0;
+  return found;
+}
+
 /** Merge two local datasets by record id. Match events are unioned by event id. */
 function mergeDatasets(a: RunovaData, b: RunovaData): RunovaData {
   const out = emptyData();
@@ -92,6 +100,10 @@ function mergeDatasets(a: RunovaData, b: RunovaData): RunovaData {
       if (prevEvents && newEvents) {
         const merged = new Map(prevEvents.map((e) => [e.id, e]));
         newEvents.forEach((e) => merged.set(e.id, e));
+        if (merged.size > prevEvents.length && merged.size > newEvents.length) {
+          mergeConflicts += 1;
+          try { window.dispatchEvent(new Event("runova:merged")); } catch { /* no window */ }
+        }
         byId.set(id, { ...prev, ...item, events: [...merged.values()].sort((x, y) => x.seq - y.seq) });
       } else byId.set(id, item);
     }
@@ -319,6 +331,7 @@ export const store = {
   appendEvent(matchId: ID, event: MatchEvent) {
     data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, events: [...m.events, event] } : m)) }; persist();
   },
+  linkMatchParent(matchId: ID, parentMatchId: ID) { data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, parentMatchId } : m)) }; persist(); },
   setMatchNotes(matchId: ID, notes: string) { data = { ...data, matches: data.matches.map((m) => (m.id === matchId ? { ...m, notes } : m)) }; persist(); },
   renameTemplate(id: ID, name: string) { data = { ...data, templates: data.templates.map((t) => (t.id === id ? { ...t, name } : t)) }; persist(); },
   claimMatch(matchId: ID, userId: ID) {

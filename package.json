@@ -12,7 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit --pretty false",
-    "test": "node --experimental-strip-types src/domain/stats.test.ts && node --experimental-strip-types src/domain/scoringEngine.test.ts && node --experimental-strip-types src/lib/voiceScoring.test.ts"
+    "test": "node --experimental-strip-types src/domain/stats.test.ts && node --experimental-strip-types src/domain/scoringEngine.test.ts && node --experimental-strip-types src/lib/voiceScoring.test.ts && node --experimental-strip-types src/domain/superOver.test.ts"
   },
   "engines": { "node": ">=22" },
   "dependencies": {
