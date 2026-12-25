@@ -215,7 +215,10 @@ export function LiveScorerPage({ matchId }: Props) {
     const url = `${window.location.origin}${window.location.pathname}#/p/match/${match.id}`;
     flashNotice(await shareLink({ title: `${cfg.title} — live score`, text: `Watch ${cfg.title} live on RUNOVA`, url }));
   };
-  const saveMatch = () => flashNotice(downloadCard(scorecardCard(cfg, state), `${cfg.title.replace(/[^\w-]+/g, "-")}-scorecard.png`));
+  const saveMatch = () => {
+    void store.pushNow();
+    flashNotice(downloadCard(scorecardCard(cfg, state), `${cfg.title.replace(/[^\w-]+/g, "-")}-scorecard.png`));
+  };
   const startSuperOver = () => {
     const superConfig: MatchConfig = {
       ...cfg, title: `Super Over of ${cfg.title}`, overs: 1, powerplayOvers: 0,
@@ -295,6 +298,7 @@ export function LiveScorerPage({ matchId }: Props) {
           <button className="btn btn-ghost" onClick={() => setLocked((v) => !v)}>{locked ? "🔒 Locked" : "🔓 Lock"}</button>
           <button className="btn btn-ghost" onClick={() => { void enableNotifications().then((ok: boolean) => setVoiceError(ok ? "Match notifications enabled." : "Notifications were not permitted.")); }}><Bell size={14} /> Alerts</button>
           <button className="btn btn-ghost" onClick={() => void shareLive()}><Share2 size={14} /> Share live</button>
+          <button className="btn btn-primary" onClick={saveMatch}>Save match</button>
           <button className="btn btn-ghost" onClick={() => navigate(`/matches/${match.id}`)}>Match centre</button>
           {shareNotice && <span className="share-notice">{shareNotice}</span>}
         </div>
